@@ -2,11 +2,12 @@ import json
 
 import pytest
 from taf.auth_repo import AuthenticationRepository
-from taf.constants import INFO_JSON_PATH
+from taf.constants import INFO_JSON_PATH, SPEC_VERSION_KEY
 from taf.exceptions import UpdateFailedError
 from taf.tests.test_updater.conftest import (
     DESTINATION_EXISTS_PATTERN,
     TARGET_FILE_MISSING_PATTERN,
+    UNSUPPORTED_SPEC_VERSION_PATTERN,
     sign_target_repositories,
     GIT_NOT_FOUND_PATTERN,
     KEYSTORE_PATH,
@@ -35,6 +36,7 @@ from taf.tests.test_updater.conftest import (
     swap_last_two_commits,
     update_metadata_invalid_signature,
     update_expiration_dates,
+    update_info_json,
     update_role_metadata_without_signing,
     update_timestamp_metadata_invalid_signature,
 )
@@ -864,3 +866,28 @@ def test_clone_invalid_when_git_is_not_installed(
 # #         #     False,
 # #         # ),
 # # )
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [{"targets_config": [{"name": "target1"}]}],
+    indirect=True,
+)
+def test_clone_invalid_when_spec_version_declared(origin_auth_repo, client_dir):
+    setup_manager = SetupManager(origin_auth_repo)
+    setup_manager.add_task(add_valid_target_commits)
+    setup_manager.add_task(
+        update_info_json, kwargs={"fields": {SPEC_VERSION_KEY: "1.0"}}
+    )
+    setup_manager.execute_tasks()
+    last_legacy_commit = origin_auth_repo.all_commits_on_branch()[-2]
+
+    update_invalid_repos_and_check_if_repos_exist(
+        OperationType.CLONE,
+        origin_auth_repo,
+        client_dir,
+        UNSUPPORTED_SPEC_VERSION_PATTERN,
+        True,
+    )
+    client_auth_repo = AuthenticationRepository(client_dir, origin_auth_repo.name)
+    assert client_auth_repo.last_validated_commit == last_legacy_commit.hash
