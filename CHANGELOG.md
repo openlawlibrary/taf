@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- Read taf 1.0 signed refs and commit graphs in `taf.spec1` ([846])
 - Parse taf 1.0 ref files in `taf.spec1` ([845])
 - Draft of the taf 1.0 specification ([840])
 - ECDSA, Ed25519 and ML-DSA keys, not only RSA (ML-DSA needs taf 0.43.0 or newer to validate). YubiKeys can hold ECDSA (P-256, P-384) and Ed25519 keys ([839])
@@ -42,6 +43,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Use the re-entered PIN after a PIN mismatch ([839])
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
+[846]: https://github.com/openlawlibrary/taf/pull/846
 [845]: https://github.com/openlawlibrary/taf/pull/845
 [842]: https://github.com/openlawlibrary/taf/pull/842
 [840]: https://github.com/openlawlibrary/taf/pull/840
