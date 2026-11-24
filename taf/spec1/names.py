@@ -1,6 +1,6 @@
 """
-The file and field names of taf spec 1.0 ref files (spec 1.0 §3). Other modules use these
-constants, so a name change in the spec is a change here only.
+The file and field names of taf spec 1.0 ref files and repositories.json (spec 1.0 §3, §5).
+Other modules use these constants, so a name change in the spec is a change here only.
 """
 
 GIT_REF_PREFIX = "refs/heads/"
@@ -21,3 +21,5 @@ TARGET = "target"
 FROZEN_AT = "frozen-at"
 MOVES = "moves"
 MOVED_AT = "moved-at"
+REPOSITORIES = "repositories"
+ALLOW_UNAUTHENTICATED = "allow-unauthenticated-commits"
