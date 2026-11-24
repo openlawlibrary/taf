@@ -266,26 +266,41 @@ def test_parse_repo_ref_files_moves_of_an_invalid_pointer():
     assert [(f.check, f.ref) for f in findings] == [("ref.schema", "refs/heads/p.json")]
 
 
+def test_parse_repo_ref_files_ref_under_another_ref():
+    files = {
+        ref_file_path(REPO, "builds"): _bytes([{"commit": A}]),
+        ref_file_path(REPO, "builds/1"): _bytes([{"commit": A}]),
+        ref_file_path(REPO, "builds/1/x"): _bytes(POINTER),
+        moves_file_path(REPO, "builds/1/x"): _bytes(MOVES),
+    }
+    repo_refs, findings = parse_repo_ref_files(REPO, files)
+    assert set(repo_refs.refs) == {"builds"}
+    assert repo_refs.moves == {}
+    assert [(f.check, f.ref) for f in findings] == [
+        ("ref.schema", "refs/heads/builds/1.json"),
+        ("ref.schema", "refs/heads/builds/1/x.json"),
+    ]
+
+
 def test_parse_info():
     data = {"namespace": "ns", "name": "auth", "taf-spec-version": "1.0"}
-    assert parse_info(_bytes(data)) == (Info(SpecVersion(1, 0)), [])
+    assert parse_info(data) == (Info(SpecVersion(1, 0)), [])
 
 
 def test_parse_info_legacy():
     data = {"namespace": "ns", "name": "auth"}
-    assert parse_info(_bytes(data)) == (Info(None), [])
+    assert parse_info(data) == (Info(None), [])
 
 
 @pytest.mark.parametrize(
     "data",
     [
-        pytest.param(b"{", id="not-json"),
         pytest.param([], id="not-object"),
         pytest.param({"taf-spec-version": 1.0}, id="version-not-string"),
         pytest.param({"taf-spec-version": "1"}, id="version-no-minor"),
     ],
 )
 def test_parse_info_finding(data):
-    info, findings = parse_info(_bytes(data))
+    info, findings = parse_info(data)
     assert info.spec_version is None
     assert [f.check for f in findings] == ["spec.version"]

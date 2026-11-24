@@ -9,7 +9,17 @@ import datetime
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
+from typing import (
+    Any,
+    Dict,
+    FrozenSet,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Tuple,
+    Union,
+)
 
 from taf.models.types import Commitish
 from taf.spec1.names import (
@@ -28,7 +38,12 @@ from taf.spec1.names import (
     TARGET,
     TYPE,
 )
-from taf.spec1.paths import FileKind, ref_name_from_git_ref, split_ref_file_path
+from taf.spec1.paths import (
+    FileKind,
+    git_ref,
+    ref_name_from_git_ref,
+    split_ref_file_path,
+)
 from taf.spec1.spec import SpecVersion, parse_spec_version
 
 REF_SCHEMA = "ref.schema"
@@ -162,11 +177,15 @@ class Info:
 
 @dataclass(frozen=True)
 class SignedRefs:
-    """Every ref file at one auth commit, by data repo name."""
+    """
+    Every ref file at one auth commit, by data repo name, and the data repos that allow
+    unauthenticated commits at that auth commit.
+    """
 
     auth_commit: Commitish
     info: Info
     repos: Mapping[str, RepoRefs]
+    allow_unauthenticated: FrozenSet[str] = frozenset()
 
 
 class _SchemaError(Exception):
@@ -211,19 +230,32 @@ def parse_repo_ref_files(
     repo: str, files: Mapping[str, bytes]
 ) -> Tuple[RepoRefs, List[Finding]]:
     """
-    Parse every ref file of data repo `repo`, given as {target path: content}, and check
-    the rule that spans files: a moves file needs its pointer (§3.6).
+    Parse every ref file of data repo `repo`, given as {target path: content}, with
+    `assemble_repo_refs`.
+    """
+    return assemble_repo_refs(
+        repo, {path: parse_ref_file(path, data) for path, data in files.items()}
+    )
+
+
+def assemble_repo_refs(
+    repo: str, parsed: Mapping[str, Tuple[Optional[RefFile], List[Finding]]]
+) -> Tuple[RepoRefs, List[Finding]]:
+    """
+    Put together the ref files of data repo `repo`, given as {target path: the result of
+    `parse_ref_file`}, and check the rules that span files: no ref is under another ref, and
+    a moves file needs its pointer (§3.1, §3.6).
     """
     findings: List[Finding] = []
     refs: Dict[str, Union[ListRef, BranchRef, PointerRef]] = {}
     moves: Dict[str, MovesRef] = {}
     current: Optional[CurrentRef] = None
     file_paths: Dict[Tuple[FileKind, Optional[str]], str] = {}
-    for path in sorted(files):
+    for path in sorted(parsed):
         ref_path = split_ref_file_path(path)
         if ref_path is None or ref_path.repo != repo:
             raise ValueError(f"{path} is not a ref file path of {repo}")
-        ref_file, file_findings = parse_ref_file(path, files[path])
+        ref_file, file_findings = parsed[path]
         findings.extend(file_findings)
         file_paths[ref_path.kind, ref_path.name] = ref_path.path
         if isinstance(ref_file, CurrentRef):
@@ -234,6 +266,13 @@ def parse_repo_ref_files(
             moves[ref_path.name] = ref_file
         elif ref_file is not None:
             refs[ref_path.name] = ref_file
+
+    for name, parent in _under_another(refs).items():
+        del refs[name]
+        message = f"{git_ref(name)} is under {git_ref(parent)}, and git can't hold both"
+        findings.append(
+            Finding(REF_SCHEMA, repo, file_paths[FileKind.REF, name], None, message)
+        )
 
     for pointer in [
         name for name in moves if not isinstance(refs.get(name), PointerRef)
@@ -253,19 +292,28 @@ def parse_repo_ref_files(
     return RepoRefs(refs, moves, current), findings
 
 
-def parse_info(data: bytes) -> Tuple[Info, List[Finding]]:
+def _under_another(names: Iterable[str]) -> Dict[str, str]:
+    """Each of `names` that is under another of them, such as `a/b` under `a`, with that one."""
+    known = set(names)
+    nested = {}
+    for name in sorted(known):
+        segments = name.split("/")
+        parents = ["/".join(segments[:i]) for i in range(1, len(segments))]
+        parent = next((p for p in parents if p in known), None)
+        if parent is not None:
+            nested[name] = parent
+    return nested
+
+
+def parse_info(content: Any) -> Tuple[Info, List[Finding]]:
     """
-    Parse protected/info.json. A missing version is the legacy layout; a version that isn't
-    `MAJOR.MINOR` is a `spec.version` finding (§2).
+    Read the loaded protected/info.json. A missing version is the legacy layout; a version
+    that isn't `MAJOR.MINOR` is a `spec.version` finding (§2).
     """
 
     def finding(message: str) -> List[Finding]:
         return [Finding(SPEC_VERSION_CHECK, None, None, None, message)]
 
-    try:
-        content = _load_json(data)
-    except _SchemaError as e:
-        return Info(), finding(f"info.json: {e}")
     if not isinstance(content, dict):
         return Info(), finding("info.json isn't a JSON object")
     if SPEC_VERSION not in content:
