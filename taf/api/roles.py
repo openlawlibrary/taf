@@ -18,7 +18,7 @@ from taf.keys import (
     load_sorted_keys_of_new_roles,
 )
 from taf.signers.keystore import get_key_name
-from taf.api.utils._conf import find_keystore
+from taf.api.utils._conf import enter_keystore_path, find_keystore
 from taf.auth_repo import AuthenticationRepository
 from taf.constants import (
     DEFAULT_ROLE_SETUP_PARAMS,
@@ -860,10 +860,7 @@ def initialize_roles_and_keystore(
                 if use_keystore in ["y", "n"]:
                     break
             if use_keystore == "y":
-                keystore = (
-                    input("Enter keystore path (default ./keystore): ").strip()
-                    or "./keystore"
-                )
+                keystore = enter_keystore_path("./keystore")
             else:
                 taf_logger.log(
                     "NOTICE",

@@ -7,6 +7,7 @@ from yubikit.piv import SLOT
 
 from taf.constants import DEFAULT_RSA_SIGNATURE_SCHEME
 
+import taf.api.api_workflow
 import taf.signers.loaders
 import taf.yubikey.yubikey as yk
 from taf.api.targets import register_target_files
@@ -241,11 +242,19 @@ def sign_target_update(auth_repo, signing_keystore, target_path="a-new-target.tx
     register_target_files(
         str(auth_repo.path),
         auth_repo.pin_manager,
-        keystore=str(signing_keystore),
+        keystore=str(signing_keystore) if signing_keystore is not None else None,
         update_snapshot_and_timestamp=True,
         push=False,
     )
     assert target_path in auth_repo.get_signed_target_files()
+
+
+@pytest.fixture
+def no_default_keystore(monkeypatch):
+    """Make the lookup of a default keystore find none, so that a keystore of
+    the user running the tests (e.g. ~/.taf/keystore) is not used"""
+    monkeypatch.setattr(taf.api.api_workflow, "find_keystore", lambda _path: None)
+    monkeypatch.setattr(taf.signers.loaders, "find_keystore", lambda _path: None)
 
 
 @pytest.fixture

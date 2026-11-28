@@ -114,7 +114,7 @@ def get_pin_for(name, confirm=True, repeat=True):
             err_msg = "PINs don't match!"
             if repeat:
                 print(err_msg)
-                get_pin_for(name, confirm, repeat)
+                return get_pin_for(name, confirm, repeat)
             else:
                 raise PINMissmatchError(err_msg)
     return pin

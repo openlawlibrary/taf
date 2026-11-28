@@ -53,7 +53,7 @@ def test_create_repo_with_yubikey_whose_public_key_is_in_keys_description(
 
 
 def test_create_repo_and_sign_target_update_across_devices_and_slots(
-    make_fake_yubikey, empty_keystore, create_auth_repo
+    make_fake_yubikey, no_default_keystore, create_auth_repo
 ):
     device_b = make_fake_yubikey("targets")
     device_a = make_fake_yubikey(
@@ -62,7 +62,7 @@ def test_create_repo_and_sign_target_update_across_devices_and_slots(
     auth_repo = create_auth_repo(pin_manager_for(device_a, device_b))
     versions_before = verify_and_get_versions(auth_repo, *ROLES)
 
-    sign_target_update(auth_repo, empty_keystore)
+    sign_target_update(auth_repo, None)
 
     versions_after = verify_and_get_versions(auth_repo, *ROLES)
     for role in ROLES:
@@ -70,7 +70,7 @@ def test_create_repo_and_sign_target_update_across_devices_and_slots(
 
 
 def test_sign_target_update_with_every_role_in_its_own_slot_of_one_device(
-    make_fake_yubikey, empty_keystore, create_auth_repo
+    make_fake_yubikey, no_default_keystore, create_auth_repo
 ):
     device = make_fake_yubikey(
         "targets",
@@ -82,7 +82,7 @@ def test_sign_target_update_with_every_role_in_its_own_slot_of_one_device(
     auth_repo = create_auth_repo(pin_manager_for(device))
     versions_before = verify_and_get_versions(auth_repo, *ROLES)
 
-    sign_target_update(auth_repo, empty_keystore)
+    sign_target_update(auth_repo, None)
 
     versions_after = verify_and_get_versions(auth_repo, *ROLES)
     for role in ROLES:
@@ -91,7 +91,7 @@ def test_sign_target_update_with_every_role_in_its_own_slot_of_one_device(
 
 @pytest.mark.parametrize("split_across_devices", [False, True])
 def test_update_snapshot_and_timestamp_signs_with_keys_in_non_signature_slots(
-    make_fake_yubikey, empty_keystore, create_auth_repo, split_across_devices
+    make_fake_yubikey, no_default_keystore, create_auth_repo, split_across_devices
 ):
     if split_across_devices:
         devices = [
@@ -115,7 +115,7 @@ def test_update_snapshot_and_timestamp_signs_with_keys_in_non_signature_slots(
     update_snapshot_and_timestamp(
         str(auth_repo.path),
         pin_manager,
-        keystore=str(empty_keystore),
+        keystore=None,
         roles_to_sync=["targets"],
         commit_msg="Update snapshot and timestamp",
         push=False,

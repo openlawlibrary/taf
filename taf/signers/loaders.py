@@ -8,7 +8,7 @@ from typing import Dict, List, Optional
 from logdecorator import log_on_start
 from securesystemslib.signer import Signer
 
-from taf.api.utils._conf import find_keystore
+from taf.api.utils._conf import find_keystore, missing_keystore_message
 from taf.auth_repo import AuthenticationRepository
 from taf.exceptions import SigningError
 from taf.log import taf_logger
@@ -34,7 +34,7 @@ def load_signers(
     if keystore is None:
         keystore_path = find_keystore(taf_repo.path)
         if keystore_path is None:
-            taf_logger.warning("No keystore provided and no default keystore found")
+            taf_logger.warning(missing_keystore_message(taf_repo.path))
         else:
             keystore = str(keystore_path)
 

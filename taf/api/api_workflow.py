@@ -1,16 +1,19 @@
 from contextlib import contextmanager
 import functools
+import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Union
 
 from taf.api.utils._conf import (
     build_keys_name_mapping,
+    enter_keystore_path,
     find_keystore,
     find_taf_directory,
 )
 from taf.auth_repo import AuthenticationRepository
 from taf.config import load_config
-from taf.exceptions import InvalidConfigError, PushFailedError, TAFError
+from taf.exceptions import InvalidConfigError, PushFailedError, SigningError, TAFError
+from taf.signers.keystore import check_keystore_has_keys
 from taf.signers.loaders import load_signers
 from taf.messages import git_commit_message
 from taf.constants import METADATA_DIRECTORY_NAME
@@ -301,6 +304,25 @@ def transactional_execution(auth_repo):
         raise
 
 
+def _load_signers_or_enter_keystore(
+    auth_repo: AuthenticationRepository, role: str, keystore: Optional[Path]
+) -> List:
+    """Load the signers of role. If they can't be loaded and taf runs in a
+    terminal, ask for another keystore and load them from it, until the user
+    enters none"""
+    while True:
+        try:
+            return load_signers(auth_repo, role, keystore=keystore)
+        except SigningError as e:
+            if not sys.stdin.isatty():
+                raise
+            print(e)
+            entered_keystore = enter_keystore_path()
+            if not entered_keystore:
+                raise
+            keystore = Path(entered_keystore)
+
+
 @contextmanager
 def manage_repo_and_signers(
     auth_repo: AuthenticationRepository,
@@ -352,13 +374,12 @@ def manage_repo_and_signers(
                 keystore_path = find_keystore(auth_repo.path)
             else:
                 keystore_path = Path(keystore)
+                check_keystore_has_keys(keystore_path)
             sorted_roles_to_load = sorted(roles_to_load, key=role_priority)
             for role in sorted_roles_to_load:
                 if not auth_repo.check_if_keys_loaded(role):
-                    signers = load_signers(
-                        auth_repo,
-                        role,
-                        keystore=keystore_path,
+                    signers = _load_signers_or_enter_keystore(
+                        auth_repo, role, keystore_path
                     )
                     auth_repo.add_signers_to_cache({role: signers})
         yield

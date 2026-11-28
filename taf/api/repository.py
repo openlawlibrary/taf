@@ -112,8 +112,9 @@ def create_repository(
 
     register_target_files(
         path,
-        keystore,
-        roles_key_infos,
+        pin_manager,
+        keystore=keystore,
+        roles_key_infos=roles_key_infos,
         commit=commit,
         auth_repo=auth_repo,
         update_snapshot_and_timestamp=True,

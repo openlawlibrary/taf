@@ -11,6 +11,7 @@ import click
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from securesystemslib.signer import CryptoSigner, Signer, SSlibKey
 
+from taf.api.utils._conf import missing_keystore_message
 from taf.auth_repo import AuthenticationRepository
 from taf.exceptions import KeystoreError, SchemeNotSpecifiedError
 from taf.log import taf_logger
@@ -60,8 +61,9 @@ class KeystoreStorage(KeyStorage):
 
     def setup_keys(self, role: Role) -> Tuple[List[Signer], List[SSlibKey]]:
         if self.keystore_path is None:
-            taf_logger.error("No keystore provided and no default keystore found")
-            raise KeyError("No keystore provided and no default keystore found")
+            message = missing_keystore_message(self.taf_repo.path)
+            taf_logger.error(message)
+            raise KeyError(message)
         signers = []
         for key_num in range(role.number):
             key_name = get_key_name(role.name, key_num, role.number)
@@ -76,6 +78,18 @@ class KeystoreStorage(KeyStorage):
             signers.append(signer)
             self.taf_repo.add_key_name(key_name, key_id)
         return signers, []
+
+
+def check_keystore_has_keys(keystore: Union[str, Path]) -> None:
+    """Raise KeystoreError if keystore is not a directory with key files"""
+    path = Path(keystore).expanduser().resolve()
+    if not path.is_dir():
+        raise KeystoreError(f"Keystore {path} does not exist")
+    if not any(
+        file.is_file() and not file.name.startswith(".") and file.suffix != ".pub"
+        for file in path.iterdir()
+    ):
+        raise KeystoreError(f"Keystore {path} does not contain any keys")
 
 
 def check_keystore_path_usable_in_uri(path: Union[str, Path]) -> None:

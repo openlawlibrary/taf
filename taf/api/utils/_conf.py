@@ -43,6 +43,28 @@ def find_keystore(path: Union[str, Path]) -> Optional[Path]:
     return None
 
 
+def enter_keystore_path(default: Optional[str] = None) -> Optional[str]:
+    """Ask the user to enter a keystore path. Return default if nothing is
+    entered"""
+    if default is None:
+        prompt = "Enter keystore path, or leave empty to stop: "
+    else:
+        prompt = f"Enter keystore path (default {default}): "
+    return input(prompt).strip() or default
+
+
+def missing_keystore_message(path: Union[str, Path]) -> str:
+    """Message saying that no keystore was given, and where find_keystore
+    looked for the default one"""
+    taf_directory = find_taf_directory(Path(path))
+    if taf_directory is None:
+        return (
+            "No keystore provided, and no .taf directory with a default keystore "
+            f"found in {Path(path).absolute()} or its parent directories"
+        )
+    return f"No keystore provided, and no default keystore found at {taf_directory / 'keystore'}"
+
+
 def build_keys_name_mapping(raw_mapping: Dict) -> Dict[str, str]:
     """
     Internal helper to turn a raw key_name -> key_data mapping into the
