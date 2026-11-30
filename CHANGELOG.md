@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning][semver].
 - New RSA keys are 3072 bits by default, also on YubiKeys (`--key-size`) ([839])
 - `taf keystore generate` asks before overwriting key files ([839])
 - Keystore paths can't contain '#' or '?' ([839])
+- Improve the signing user experience, e.g. ask for another keystore when keys can't be loaded ([839])
 
 ### Removed
 

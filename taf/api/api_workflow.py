@@ -1,8 +1,9 @@
+import click
 from contextlib import contextmanager
 import functools
 import sys
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from taf.api.utils._conf import (
     build_keys_name_mapping,
@@ -12,7 +13,13 @@ from taf.api.utils._conf import (
 )
 from taf.auth_repo import AuthenticationRepository
 from taf.config import load_config
-from taf.exceptions import InvalidConfigError, PushFailedError, SigningError, TAFError
+from taf.exceptions import (
+    InvalidConfigError,
+    KeystoreError,
+    PushFailedError,
+    SigningError,
+    TAFError,
+)
 from taf.signers.keystore import check_keystore_has_keys
 from taf.signers.loaders import load_signers
 from taf.messages import git_commit_message
@@ -304,23 +311,47 @@ def transactional_execution(auth_repo):
         raise
 
 
-def _load_signers_or_enter_keystore(
-    auth_repo: AuthenticationRepository, role: str, keystore: Optional[Path]
-) -> List:
-    """Load the signers of role. If they can't be loaded and taf runs in a
-    terminal, ask for another keystore and load them from it, until the user
-    enters none"""
+def _checked_keystore(keystore: Path) -> Path:
+    """Return keystore if it holds keys, otherwise another keystore that the
+    user enters, see _enter_another_keystore"""
     while True:
         try:
-            return load_signers(auth_repo, role, keystore=keystore)
+            check_keystore_has_keys(keystore)
+            return keystore
+        except KeystoreError as e:
+            entered_keystore = _enter_another_keystore(str(e))
+            if entered_keystore is None:
+                raise
+            keystore = entered_keystore
+
+
+def _enter_another_keystore(error_message: str) -> Optional[Path]:
+    """Print why a keystore can't be used and, if taf runs in a terminal and
+    the user wants to, return the path of another keystore that they enter"""
+    if not sys.stdin.isatty():
+        return None
+    print(error_message)
+    if not click.confirm("Do you want to enter another keystore path?"):
+        return None
+    entered_keystore = enter_keystore_path()
+    return Path(entered_keystore) if entered_keystore else None
+
+
+def _load_signers_or_enter_keystore(
+    auth_repo: AuthenticationRepository, role: str, keystore: Optional[Path]
+) -> Tuple[List, Optional[Path]]:
+    """Load the signers of role. If they can't be loaded, ask for another
+    keystore, see _enter_another_keystore, until the user says no. Return the
+    signers and the keystore they were loaded with"""
+    while True:
+        try:
+            return load_signers(auth_repo, role, keystore=keystore), keystore
         except SigningError as e:
-            if not sys.stdin.isatty():
+            message = f"{e} from keystore {keystore.resolve()}" if keystore else str(e)
+            entered_keystore = _enter_another_keystore(message)
+            if entered_keystore is None:
                 raise
-            print(e)
-            entered_keystore = enter_keystore_path()
-            if not entered_keystore:
-                raise
-            keystore = Path(entered_keystore)
+            keystore = _checked_keystore(entered_keystore)
 
 
 @contextmanager
@@ -373,12 +404,11 @@ def manage_repo_and_signers(
             if not keystore:
                 keystore_path = find_keystore(auth_repo.path)
             else:
-                keystore_path = Path(keystore)
-                check_keystore_has_keys(keystore_path)
+                keystore_path = _checked_keystore(Path(keystore))
             sorted_roles_to_load = sorted(roles_to_load, key=role_priority)
             for role in sorted_roles_to_load:
                 if not auth_repo.check_if_keys_loaded(role):
-                    signers = _load_signers_or_enter_keystore(
+                    signers, keystore_path = _load_signers_or_enter_keystore(
                         auth_repo, role, keystore_path
                     )
                     auth_repo.add_signers_to_cache({role: signers})

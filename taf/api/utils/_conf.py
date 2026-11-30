@@ -47,7 +47,7 @@ def enter_keystore_path(default: Optional[str] = None) -> Optional[str]:
     """Ask the user to enter a keystore path. Return default if nothing is
     entered"""
     if default is None:
-        prompt = "Enter keystore path, or leave empty to stop: "
+        prompt = "Enter keystore path: "
     else:
         prompt = f"Enter keystore path (default {default}): "
     return input(prompt).strip() or default

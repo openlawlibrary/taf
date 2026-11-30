@@ -152,10 +152,12 @@ Run it four times:
 
 - Both YubiKeys inserted before the command: only the PINs are asked, for root1 and root2. root has both key ids.
 - No YubiKey inserted: answer y to "Sign root using YubiKey(s)?" and insert YK-A, then YK-B, when asked. root has both key ids.
-- No YubiKey inserted, answer n to "Sign root using YubiKey(s)?": "Cannot load keys of role root", and `git -C test-ns/auth status --short` shows nothing.
+- No YubiKey inserted, answer n to "Sign root using YubiKey(s)?": "Cannot load keys of role root from keystore <absolute path of keystore>". Answer n to "Do you want to enter another keystore path?": the command stops, and `git -C test-ns/auth status --short` shows nothing.
 - Only YK-A inserted: taf asks to insert the YubiKey of root2 right away, without "Sign root using YubiKey(s)?". Press Ctrl+C: the command stops, and `git -C test-ns/auth status --short` shows nothing.
 
 snapshot and timestamp are signed from the keystore each time, without prompts.
+
+In one of the runs, type a different PIN at "Confirm PIN for root1": "PINs don't match!", and both PIN prompts repeat. After the right PIN is entered twice, root is signed.
 
 ### A6. Update targets, threshold 1, loading more keys
 
@@ -347,6 +349,89 @@ Expected:
 - The repository is created. `list-keys` shows both YubiKey keys with the names from their certificates, and `test-ns/auth/certs` has their certificates.
 - The new key is in the slot that was picked.
 - targets is signed with the new key.
+
+### A15. Add a role with a new YubiKey key
+
+Insert only the YubiKey from A12. Its KEY_MANAGEMENT slot is free.
+
+```bash
+git init -q test-ns/target4
+echo "target4 $(date +%s%N)" > test-ns/target4/file-$RANDOM.txt
+git -C test-ns/target4 add . && git -C test-ns/target4 commit -q -m "Add a file"
+echo '{"roles": {"yk_new_role": {"parent_role": "targets", "paths": ["test-ns/target4"], "yubikey": true, "scheme": "ecdsa-sha2-nistp256"}}}' > yk-new-role.json
+taf roles add --path test-ns/auth --keystore keystore --config-file yk-new-role.json
+```
+
+Answer n to "reuse already set up Yubikey?", pick KEY_MANAGEMENT and enter a key holder's name.
+
+```bash
+taf yubikey list-slots
+taf targets add-repo test-ns/target4 --path test-ns/auth --keystore keystore --no-remote-check
+taf targets update-and-sign --path test-ns/auth --keystore keystore
+jq -r '.signatures[].keyid' test-ns/auth/metadata/yk_new_role.json
+```
+
+Expected:
+
+- The new key is in KEY_MANAGEMENT, and its certificate is in `test-ns/auth/certs`.
+- yk_new_role is added, signed by targets with the keys on the same YubiKey.
+- target4's target file is signed by yk_new_role.
+
+### A16. Another keystore when the given one can't be used
+
+No YubiKey inserted.
+
+```bash
+mkdir -p empty-keystore
+taf metadata update-expiration-dates --path test-ns/auth --keystore no-such-keystore --role timestamp
+```
+
+Expected:
+
+- "Keystore no-such-keystore does not exist" and "Do you want to enter another keystore path?". Answer y and enter `empty-keystore`.
+- "Keystore empty-keystore does not contain any keys" and the same question. Answer y and enter `keystore`.
+- timestamp is signed.
+
+```bash
+taf metadata update-expiration-dates --path test-ns/auth --keystore keystore --role root
+```
+
+Answer n to "Sign root using YubiKey(s)?".
+
+Expected: "Cannot load keys of role root from keystore <absolute path of keystore>" and "Do you want to enter another keystore path?". Answer y and enter `keystore-create`. root is signed with the keys in `keystore-create`, and so are snapshot and timestamp, without questions.
+
+### A17. No default keystore
+
+Without `--keystore`, taf uses `.taf/keystore`, looked up from the repository's directory upwards. Rename `~/.taf/keystore` for this step if it exists.
+
+```bash
+taf metadata update-expiration-dates --path test-ns/auth --role timestamp
+```
+
+Expected:
+
+- Warning "No keystore provided, and no .taf directory with a default keystore found in <absolute path of test-ns/auth> or its parent directories". If a `.taf` directory exists without a keystore, the warning names `<.taf directory>/keystore`.
+- Answer n to "Sign timestamp using YubiKey(s)?", then y to "Do you want to enter another keystore path?", and enter `keystore`. timestamp is signed.
+
+### A18. A refused command keeps uncommitted changes
+
+```bash
+taf metadata update-expiration-dates --path test-ns/auth --keystore keystore-create --role root --no-commit
+git -C test-ns/auth status --short
+taf metadata update-expiration-dates --path test-ns/auth --keystore keystore-create --role root --no-commit
+git -C test-ns/auth status --short
+```
+
+Expected:
+
+- The first command writes a new numbered root file and leaves it uncommitted.
+- The second stops with "Repository ... has uncommitted changes", and `status` shows the same changes as before.
+
+Undo the changes:
+
+```bash
+git -C test-ns/auth checkout -- . && git -C test-ns/auth clean -fd
+```
 
 ## B. YubiKey key types and slots
 
