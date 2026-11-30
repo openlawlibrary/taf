@@ -35,7 +35,9 @@ and this project adheres to [Semantic Versioning][semver].
 - Fix finding keys of nested delegated roles ([839])
 - Keep loading keystore files when one of them can't be read ([839])
 - Fix `taf targets update-and-sign` without `--target-type` and `taf yubikey list-slots --serial` ([839])
-- Remove files left behind by a failed command ([839])
+- Remove files left behind by a failed command, and keep changes made before it started ([839])
+- Use the re-entered PIN after a PIN mismatch ([839])
+- Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 - Merge auth commits when updating with `no_targets` ([842])
 
 [842]: https://github.com/openlawlibrary/taf/pull/842

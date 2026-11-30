@@ -53,6 +53,9 @@ def test_targets_sign_cmd_that_fails_keeps_changes_of_an_earlier_no_commit_run(
     assert result.exit_code == 0, result.output
     new_root = auth_repo.path / "metadata" / "2.root.json"
     assert new_root.is_file()
+    root = auth_repo.path / "metadata" / "root.json"
+    updated_root = root.read_text()
+    auth_repo._git("add {}", "metadata")
     (auth_repo.path / TARGETS_DIRECTORY_NAME / "test.txt").write_text("test")
 
     CliRunner().invoke(
@@ -60,3 +63,4 @@ def test_targets_sign_cmd_that_fails_keeps_changes_of_an_earlier_no_commit_run(
     )
 
     assert new_root.is_file()
+    assert root.read_text() == updated_root

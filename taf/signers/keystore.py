@@ -63,7 +63,7 @@ class KeystoreStorage(KeyStorage):
         if self.keystore_path is None:
             message = missing_keystore_message(self.taf_repo.path)
             taf_logger.error(message)
-            raise KeyError(message)
+            raise KeystoreError(message)
         signers = []
         for key_num in range(role.number):
             key_name = get_key_name(role.name, key_num, role.number)
@@ -94,10 +94,15 @@ def check_keystore_has_keys(keystore: Union[str, Path]) -> None:
 
 def check_keystore_path_usable_in_uri(path: Union[str, Path]) -> None:
     """Raise KeystoreError if a keystore file's path can't be used in a URI.
-    A URI ends at '#' or '?', so it would point to another file."""
+    A URI ends at '#' or '?', and the start of a path like //server/share is
+    read as a server name."""
     path = Path(path).expanduser().resolve()
     if "#" in str(path) or "?" in str(path):
         raise KeystoreError(f"Keystore path {path} can't contain '#' or '?'")
+    if path.as_posix().startswith("//"):
+        raise KeystoreError(
+            f"Keystore path {path} can't be a network path. Copy the keystore to a local directory"
+        )
 
 
 def create_signer_from_keystore_file(

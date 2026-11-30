@@ -447,10 +447,7 @@ def _paths_to_reset_on_error(
     paths = list(paths or [])
     if METADATA_DIRECTORY_NAME in paths or not auth_repo.is_git_repository:
         return paths
-    if not (
-        auth_repo.list_modified_files(METADATA_DIRECTORY_NAME)
-        or auth_repo.list_untracked_files(METADATA_DIRECTORY_NAME)
-    ):
+    if not auth_repo.something_to_commit(METADATA_DIRECTORY_NAME):
         paths.append(METADATA_DIRECTORY_NAME)
     return paths
 

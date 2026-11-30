@@ -1,6 +1,6 @@
 import click
 from taf.api.keystore import generate_keys
-from taf.exceptions import KeystoreError
+from taf.exceptions import KeystoreError, RolesKeyDataConversionError
 from taf.tools.cli import catch_cli_exception
 from taf.tuf.keys import SUPPORTED_SCHEMES
 
@@ -46,7 +46,9 @@ def generate_keys_command():
         If keystore location is specified through the keystore input parameter and not listed
         in keys-description dictionary, keys will be saved to ./keystore"""
     )
-    @catch_cli_exception(handle=KeystoreError, print_error=True)
+    @catch_cli_exception(
+        handle=(KeystoreError, RolesKeyDataConversionError), print_error=True
+    )
     @click.option(
         "--keystore",
         default=None,

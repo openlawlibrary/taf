@@ -36,8 +36,9 @@ def add_key_names_command():
         no_remote_check,
         commit_msg,
     ):
-        if not keys_description or Path(keys_description).is_file():
+        if not keys_description or not Path(keys_description).is_file():
             taf_logger.error("Provide a path to an existing keys-description file")
+            return
 
         add_key_names(
             path=path,

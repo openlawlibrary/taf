@@ -13,6 +13,7 @@ from taf.models.validators import (
     integer_validator,
     optional_type_validator,
     public_key_validator,
+    role_length_validator,
     role_number_validator,
     role_paths_validator,
 )
@@ -154,7 +155,7 @@ class Role:
         default=DEFAULT_ROLE_SETUP_PARAMS["scheme"],
     )
     length: Optional[int] = attrs.field(
-        validator=optional_type_validator(int),
+        validator=[optional_type_validator(int), role_length_validator],
         default=DEFAULT_ROLE_SETUP_PARAMS["length"],
     )
     yubikeys: Optional[List[str]] = attrs.field(default=None)

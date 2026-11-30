@@ -185,11 +185,13 @@ class YubiKeyStorage(KeyStorage):
                     }
                     for key_name in yubikey_ids:
                         if key_name in existing_key_names:
-                            public_key_pem, scheme = (
-                                self.taf_repo.get_public_key_of_keyid(
-                                    existing_key_names[key_name]
-                                )
+                            existing_key = self.taf_repo.get_public_key_of_keyid(
+                                existing_key_names[key_name]
                             )
+                            if existing_key is None:
+                                # not in metadata yet
+                                continue
+                            public_key_pem, scheme = existing_key
                             key_data = {"public": public_key_pem, "scheme": scheme}
                             users_yubikeys_details[key_name] = UserKeyData(**key_data)
 

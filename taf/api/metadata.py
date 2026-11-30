@@ -47,9 +47,14 @@ def add_key_names(
     for key_id, key_name in dict(keys_name_mappings).items():
         if key_id in existing_mapping and key_name == keys_name_mappings[key_id]:
             keys_name_mappings.pop(key_id)
+        elif auth_repo.get_public_key(key_id) is None:
+            taf_logger.warning(
+                f"Key {key_id} ({key_name}) is not in the repository, skipping it"
+            )
+            keys_name_mappings.pop(key_id)
 
     if not len(keys_name_mappings):
-        taf_logger.log("NOTICE", "All names already added to the repository")
+        taf_logger.log("NOTICE", "No new key names to add to the repository")
         return
 
     auth_repo.add_key_names(keys_name_mappings)
