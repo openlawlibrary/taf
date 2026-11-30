@@ -389,6 +389,9 @@ def manage_repo_and_signers(
         commit_msg (Optional[str]): The message to use for commits.
         no_commit_warning (Optional[bool]): If True, suppresses warnings when not committing.
     """
+    paths_to_reset_on_error = _paths_to_reset_on_error(
+        auth_repo, paths_to_reset_on_error
+    )
     try:
         roles_to_load = set()
         if roles:
@@ -425,11 +428,6 @@ def manage_repo_and_signers(
         raise
     except Exception as e:
         taf_logger.error(f"An error occurred: {e}")
-        if not paths_to_reset_on_error:
-            paths_to_reset_on_error = [METADATA_DIRECTORY_NAME]
-        elif METADATA_DIRECTORY_NAME not in paths_to_reset_on_error:
-            paths_to_reset_on_error.append(METADATA_DIRECTORY_NAME)
-
         if auth_repo.is_git_repository and paths_to_reset_on_error:
             # restore metadata, leave targets as they might have been modified by the user
             # TODO flag for also resetting targets?
@@ -437,6 +435,24 @@ def manage_repo_and_signers(
             auth_repo.restore([str(path) for path in paths_to_reset_on_error])
 
         raise TAFError from e
+
+
+def _paths_to_reset_on_error(
+    auth_repo: AuthenticationRepository,
+    paths: Optional[List[Union[str, Path]]],
+) -> List[Union[str, Path]]:
+    """Return paths and the metadata directory. The metadata directory is left
+    out if it has uncommitted changes, so that changes made before the command
+    started are not lost"""
+    paths = list(paths or [])
+    if METADATA_DIRECTORY_NAME in paths or not auth_repo.is_git_repository:
+        return paths
+    if not (
+        auth_repo.list_modified_files(METADATA_DIRECTORY_NAME)
+        or auth_repo.list_untracked_files(METADATA_DIRECTORY_NAME)
+    ):
+        paths.append(METADATA_DIRECTORY_NAME)
+    return paths
 
 
 def role_priority(role):
