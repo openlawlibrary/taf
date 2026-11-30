@@ -61,7 +61,7 @@ targets/<namespace>/<repo>/refs/heads/<name>.json
 - The path maps to exactly one git ref: `targets/example/site/refs/heads/builds/1.json` is the
   ref `refs/heads/builds/1` of the data repo `example/site`. `<name>` may have several segments.
   Each segment starts with a letter, a digit or `_`, holds only letters, digits, `.`, `_` and `-`,
-  and doesn't end in `.lock`.
+  and doesn't end in `.lock`. The name has no `..` and doesn't end in `.`, as git requires.
 - Two names are reserved. `refs/heads/current.json` is the repo's current pointer, and any file
   whose name ends in `.moves.json` is a moves file. Neither stands for a git ref of that name.
 - The data repos are the repos listed in `repositories.json`, which also carries their custom data.
