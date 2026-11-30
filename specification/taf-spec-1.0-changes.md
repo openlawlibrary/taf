@@ -58,12 +58,13 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 ### 2.3 Where a ref starts
 
 - **Legacy:** when a target file switches to another branch, the updater expects the listed commit
-  to be that branch's first commit. Every commit from the root on is then listed by some auth
-  commit, so every state of the branch was signed.
+  to be the branch's first new commit: its root, or the first commit after the signed commit it was
+  made from. Every state of the branch was signed.
 - **1.0:** a branch ref may start from a commit of another ref. A `fork` header records the ref
   and commit it started from (`ref.fork-listed`, `ref.fork-tip`), and that commit is an entry of the
   other ref. In a repo that doesn't allow unauthenticated commits, a ref without a fork, and every
-  list ref, starts at a root commit (`ref.follows`), as in legacy.
+  list ref, starts at a root commit or at a commit whose first parent another ref lists
+  (`ref.follows`). Legacy accepts the same: a switch to a new branch made from the signed tip.
 - **Effect:** neutral. In a repo that doesn't allow unauthenticated commits, every commit of every
   ref is listed by some auth commit. In a repo that allows them, a ref's first entry may have
   unlisted parents, like the gaps the setting already allows between entries ([2.8](#28-unauthenticated-commits)).
