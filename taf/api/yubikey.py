@@ -72,7 +72,9 @@ def _resolve_single_serial(prompt: Optional[str] = None) -> str:
     if not len(serials):
         raise YubikeyError("YubiKey not inserted")
     if len(serials) > 1:
-        raise YubikeyError("More than one YubiKey is inserted. Please insert only one")
+        raise YubikeyError(
+            "More than one YubiKey is inserted. Insert only one or pass --serial"
+        )
     return serials[0]
 
 
@@ -145,7 +147,7 @@ def export_yk_public_pem(
                 pem_path.write_text(pub_key_pem)
     except Exception as e:
         print(e)
-        print("Could not export the public key. Check if a YubiKey is inserted")
+        print(f"Could not export the public key from the {piv_slot.name} slot")
         return
 
 
@@ -191,7 +193,7 @@ def export_yk_certificate(
             yk.export_yk_certificate(path, key, serial, slot=piv_slot)
     except Exception as e:
         print(e)
-        print("Could not export certificate. Check if a YubiKey is inserted")
+        print(f"Could not export the certificate from the {piv_slot.name} slot")
         return
 
 

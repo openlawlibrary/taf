@@ -21,7 +21,7 @@ All paths below are relative to this directory.
 - Repositories are created with `--test`.
 - When `taf keystore generate` asks whether to create the keystore directory, answer y.
 - "Could not push changes. No remotes configured" after a command is expected.
-- Keys go into the SIGNATURE, AUTHENTICATION and KEY_MANAGEMENT slots. CARD_AUTH is meant for use without a PIN and is not used here.
+- Keys go into the SIGNATURE, AUTHENTICATION and KEY_MANAGEMENT slots. CARD_AUTH is not used here, though keys that taf puts there need the PIN too.
 - taf never overwrites an occupied PIV slot. `ykman --device <serial> piv reset` frees all slots of a YubiKey and removes its keys. The PIN is then `123456`.
 - To not type the PIN of a YubiKey in every command, set `PIN_<serial>`, for example `export PIN_12345678=123456`. Leave it unset in the steps that test PIN prompts.
 - With more than one YubiKey inserted, `setup-signing-key`, `setup-test-key` and `list-slots` need `--serial <serial>`.
@@ -474,7 +474,7 @@ Expected:
 - RSA key without `--scheme`: serial and PEM, no key id.
 - RSA key with `--scheme`: also the key id.
 - ECDSA key: key id without `--scheme`.
-- Empty slot: "Failed to export public key: APDU error: SW=0x6a82 (FILE_NOT_FOUND)".
+- Empty slot: "Failed to export public key: APDU error: SW=0x6a82 (FILE_NOT_FOUND)" and "Could not export the public key from the <slot> slot".
 
 During `repo create` or `roles add`, when reusing a YubiKey that also holds keys of another type, only the keys that fit the role's scheme are offered.
 

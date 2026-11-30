@@ -34,7 +34,7 @@ def check_pin_command():
 
             if serial is None and len(list_all_devices()) > 1:
                 click.echo(
-                    "More than one YubiKey is inserted. Please specify the serial number of the YubiKey to be used"
+                    "More than one YubiKey is inserted. Pass --serial to pick one"
                 )
                 return
             name = serial or "YubiKey"

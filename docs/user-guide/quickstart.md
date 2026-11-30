@@ -126,7 +126,10 @@ The scheme sets the type of the generated key. YubiKeys support all schemes list
 [`scheme`](repo-creation-and-update-util.md#scheme) except `ecdsa-sha2-nistp521` and the `ml-dsa` schemes, and `ed25519` needs
 firmware 5.7 or newer. `taf yubikey setup-signing-key --help` lists them. `--slot` sets the PIV slot the key
 is put into, `SIGNATURE` if it is not given, and `--key-size` the size of an RSA key. If that slot already holds a key, the command fails with an error:
-taf does not overwrite or reset slots. New repositories can be created using already set up YubiKeys.
+taf does not overwrite or reset slots. The slots are `SIGNATURE`, `AUTHENTICATION`, `KEY_MANAGEMENT` and
+`CARD_AUTH`, and signing with a key that taf put in any of them needs the PIN. `CARD_AUTH` is often used for
+other things, such as door access, so only use it if the YubiKey is not used for that.
+New repositories can be created using already set up YubiKeys.
 
 ## Create a repository
 
