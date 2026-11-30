@@ -264,11 +264,27 @@ of every auth commit from the first to the migration commit's parent, in first-p
 3. Each renamed branch (7.2) becomes a branch ref under its new name, with no `fork`, and a pointer
    under its old name that targets it from its first entry. Every other branch becomes a list ref
    under its own name.
-4. In a repo with pointers, `current.json` targets them in the order their branches first appeared.
-   Every pointer except the last is frozen.
+4. Each pointer gets moves (7.3). Every pointer except the last is frozen at its last move.
+5. In a repo with pointers, `current.json` targets them in the order their branches first appeared,
+   each from its first move.
 
-**Open:** how the moves of converted pointers are dated: one move to the last commit, dated at the
-migration, or one move per commit, dated from a field of the legacy entries.
+### 7.3 Moves of converted pointers
+
+The legacy layout signs no time at which a commit became current, so the migration chooses how
+converted pointers' moves are dated:
+
+- **From a date field.** The migration names a field of the legacy entries that holds a date,
+  `YYYY-MM-DD`, such as the day the commit was built. Each run of consecutive entries of a branch
+  with the same date becomes one move, to the run's last commit, at `00:00:00Z` that day. Every
+  entry of the branch has the field, and its dates never go down.
+- **At the migration.** With no field named, each pointer gets one move, to its branch's last
+  entry, dated when the migration commit is made.
+
+Either way a pointer's last move is its branch's last entry, which is where the legacy branch was.
+A reader can't tell which way was used, so `spec.migration` checks moves by their shape, not their
+dates: every move is on the pointer's line, moves go forward, the last move is the branch's last
+entry, and `moved-at` never goes down and isn't after the clock. The moves the migration commit adds
+date from before it, so they aren't compared with when their entries landed (`moves.not-backdated`).
 
 ### 7.2 Renames
 
@@ -277,7 +293,7 @@ them. The pointer is the record of the rename: a branch is renamed when the migr
 pointer of its name, and its new name is the ref that pointer first targets. So any reader can repeat
 the conversion from the migration commit alone.
 
-### 7.3 The migration commit
+### 7.4 The migration commit
 
 The migration commit:
 
@@ -305,7 +321,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 | Id | Fails when | Level |
 | --- | --- | --- |
 | `spec.version` | The declared major version is unknown, or the version goes down ([2](#2-spec-version)) | error |
-| `spec.migration` | The migration commit's ref files differ from the conversion of the legacy history before it, with the renames its pointers show ([7](#7-migration-from-the-legacy-layout)) | error |
+| `spec.migration` | The migration commit's ref files differ from the conversion of the legacy history before it, with the renames its pointers show. Moves files are checked by their shape ([7.3](#73-moves-of-converted-pointers)) | error |
 | `metadata.signed` | TUF rejects the auth commit | error |
 | `metadata.version` | A role's version goes down, or a role's metadata changes without a new version. Versions no longer have to go up by exactly one | error |
 | `metadata.expiry` | The timestamp metadata of the last auth commit has expired at the clock. Readers MUST NOT turn this into a warning | error |
@@ -331,7 +347,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 | `pointer.targets` | A target names a ref with no ref file, or a start commit that isn't one of its entries. A target of `current.json` that isn't a pointer fails too | error |
 | `moves.forward` | A move's commit isn't on the pointer's line, or its position isn't after the previous move's | error |
 | `moves.not-early` | A move's `moved-at` is before the `publish-date` of its commit, compared as UTC dates, or is after the clock. A commit with no `publish-date` can be moved onto at any time | error |
-| `moves.not-backdated` | A move's `moved-at` is before the previous move's, or before the auth commit that added its commit's entry was committed. Commit dates aren't signed, so this is a warning | warning |
+| `moves.not-backdated` | A move's `moved-at` is before the previous move's, or, for a move the migration commit didn't add, before the auth commit that added its commit's entry was committed. Commit dates aren't signed, so this is a warning | warning |
 | `current.forward` | A `current.json` entry targets a pointer that isn't newer than the previous target, or its `commit` isn't that pointer's first move ([3.7](#37-the-current-pointer)) | error |
 
 ### 8.4 Git refs

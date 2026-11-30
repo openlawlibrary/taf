@@ -188,7 +188,7 @@ version and role versions never go down.
 | In a repo that allows unauthenticated commits, commits that no entry lists, including any before a ref's first entry, are unsigned ([2.3](#23-where-a-ref-starts), [2.8](#28-unauthenticated-commits)) | Accepted. It is what the setting allows, as in legacy |
 | Landing time is unsigned ([2.10](#210-landing-time)) | Open. A signed landing time would make `moves.not-backdated` an error |
 | Released legacy readers report success on 1.0 repositories ([2.6](#26-spec-version)) | Accepted. Mitigated by the order in [3](#3-moving-an-existing-repository) |
-| How the moves of converted pointers are dated | Open (spec [7.1](taf-spec-1.0.md#71-conversion)) |
+| How the moves of converted pointers are dated | Decided: from a date field of the legacy entries, one move per day, or one move at the migration (spec [7.3](taf-spec-1.0.md#73-moves-of-converted-pointers)). Either way the dates are a signed claim, like any later move |
 | Git uses SHA-1 commit ids | Unchanged from legacy; see the TAF specification |
 
 ## 5 Questions for review
