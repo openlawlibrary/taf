@@ -24,7 +24,7 @@ implemented by taf's updater before version 1.0.
 | [2.7](#27-the-migration-commit) | The migration commit must equal the conversion of the legacy history | New trust bridge |
 | [2.8](#28-unauthenticated-commits) | Allowing unauthenticated commits is read per auth commit, and can only be turned off | Stronger |
 | [2.9](#29-git-refs) | Every authenticated git ref is compared with its signed position | Stronger |
-| [2.10](#210-landing-time) | When a ref landed comes from unsigned git dates | Known gap |
+| [2.10](#210-landing-time) | A move isn't compared with when its commit landed | Known gap |
 | [2.11](#211-ref-ownership) | A ref file signed by the top-level `targets` role is only a warning | Neutral |
 | [2.12](#212-metadata-versions) | Metadata versions only have to go up | Neutral |
 
@@ -134,17 +134,18 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 - **Legacy:** readers check the branch the target file names. Commits on it past the signed one are
   an error only when the updater runs with `--upstream`; by default they are left unmerged.
-- **1.0:** the git ref of every ref file, every pointer, and `main` for a repo with `current.json`,
-  is compared with its signed position (`gitref.branch`, `gitref.pointer`). Behind is a warning;
-  ahead or off is an error.
+- **1.0:** the git ref of every ref file and every pointer is compared with its signed position
+  (`gitref.branch`, `gitref.pointer`). Behind is a warning; ahead or off is an error.
 - **Effect:** stronger. Readers always use the signed position, and a tampered ref is reported
   rather than ignored.
 
 ### 2.10 Landing time
 
-- **1.0:** `moves.not-backdated` compares a move's time with when its commit's entry landed, which
-  is the auth commit's git date. Git dates aren't signed, so this check is a warning.
-- **Effect:** a known gap. A move can be dated earlier than its target landed without an error.
+- **1.0:** `moves.not-backdated` only checks that a move isn't dated before the previous one. Nothing
+  signed says when an auth commit landed: its git date can be set to anything, and a move signed
+  during a build lands later, when the build is merged. So a move isn't compared with when its
+  commit landed.
+- **Effect:** a known gap. A key that signs moves can date a move earlier than its commit landed.
 
 ### 2.11 Ref ownership
 
@@ -187,7 +188,7 @@ version and role versions never go down.
 | --- | --- |
 | A key that signs pointers can switch `current.json` to a new pointer over any authenticated branch ([2.4](#24-pointers-and-moves)) | Accepted. Readers check the invariants above; the policy for when a pointer is created or re-targeted is the writer's |
 | In a repo that allows unauthenticated commits, commits that no entry lists, including any before a ref's first entry, are unsigned ([2.3](#23-where-a-ref-starts), [2.8](#28-unauthenticated-commits)) | Accepted. It is what the setting allows, as in legacy |
-| Landing time is unsigned ([2.10](#210-landing-time)) | Open. A signed landing time would make `moves.not-backdated` an error |
+| Landing time is unsigned ([2.10](#210-landing-time)) | Open. A signed landing time would let `moves.not-backdated` compare a move with when its commit landed |
 | Released legacy readers report success on 1.0 repositories ([2.6](#26-spec-version)) | Accepted. Mitigated by the order in [3](#3-moving-an-existing-repository) |
 | How the moves of converted pointers are dated | Decided: from a date field of the legacy entries, one move per day, or one move at the migration (spec [7.3](taf-spec-1.0.md#73-moves-of-converted-pointers)). Either way the dates are a signed claim, like any later move |
 | Git uses SHA-1 commit ids | Unchanged from legacy; see the TAF specification |

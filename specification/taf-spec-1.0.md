@@ -193,12 +193,8 @@ data repo:
 
 - Each entry switches to a pointer added after the previous target. Its `commit` is that pointer's
   first move.
-- The repo's *current position* is the last move of the last target. The data repo's `main` ref
-  shows it.
-- A data repo with `current.json` MUST NOT also have a ref file for `main`.
-
-**Open:** whether the ref that shows the current position is always `main`, or named in
-`current.json`.
+- The repo's *current position* is the last move of the last target, which is also where that
+  pointer's own git ref is (§6). No other git ref has to show it.
 
 ## 4 Roles
 
@@ -243,7 +239,6 @@ use the signed position:
 | --- | --- | --- | --- |
 | Branch or list ref | its last entry | behind, on the ref's entries | ahead or off. Ahead is a warning while unauthenticated commits are allowed |
 | Pointer | its last move | behind, on its line | ahead or off the line |
-| `main`, with `current.json` | the current position | behind, on the last target's line | anything else |
 
 A missing git ref counts as off. Git refs are checked once, against the last auth commit validated.
 
@@ -284,8 +279,7 @@ converted pointers' moves are dated:
 Either way a pointer's last move is its branch's last entry, which is where the legacy branch was.
 A reader can't tell which way was used, so `spec.migration` checks moves by their shape, not their
 dates: every move is on the pointer's line, moves go forward, the last move is the branch's last
-entry, and `moved-at` never goes down and isn't after the clock. The moves the migration commit adds
-date from before it, so they aren't compared with when their entries landed (`moves.not-backdated`).
+entry, and `moved-at` never goes down and isn't after the clock.
 
 ### 7.2 Renames
 
@@ -348,7 +342,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 | `pointer.targets` | A target names a ref with no ref file, or a start commit that isn't one of its entries. A target of `current.json` that isn't a pointer fails too | error |
 | `moves.forward` | A move's commit isn't on the pointer's line, or its position isn't after the previous move's | error |
 | `moves.not-early` | A move's `moved-at` is before the `publish-date` of its commit, compared as UTC dates, or is after the clock. A commit with no `publish-date` can be moved onto at any time | error |
-| `moves.not-backdated` | A move's `moved-at` is before the previous move's, or, for a move the migration commit didn't add, before the auth commit that added its commit's entry was committed. Commit dates aren't signed, so this is a warning | warning |
+| `moves.not-backdated` | A move's `moved-at` is before the previous move's | error |
 | `current.forward` | A `current.json` entry targets a pointer that isn't newer than the previous target, or its `commit` isn't that pointer's first move ([3.7](#37-the-current-pointer)) | error |
 
 ### 8.4 Git refs
@@ -356,7 +350,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 | Id | Fails when | Level |
 | --- | --- | --- |
 | `gitref.branch` | A branch or list ref's git ref is ahead of or off its signed position. Behind is a warning, and so is ahead while unauthenticated commits are allowed ([6](#6-git-refs)) | error |
-| `gitref.pointer` | A pointer's git ref isn't at its last move, or `main` isn't at the current position. Behind is a warning | error |
+| `gitref.pointer` | A pointer's git ref isn't at its last move. Behind is a warning | error |
 
 ## 9 Security considerations
 
