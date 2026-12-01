@@ -66,8 +66,8 @@
 - Keep comments and docstrings short, two or three lines, in plain everyday
   words, without bold or all caps for emphasis (including "MUST" or "SHOULD").
 - No issue or PR numbers in code comments or docstrings.
-- Every parameter and every claim about trust in a docstring or spec must be
-  accurate and needed. Don't add a parameter whose use the docstring can't
+- Every parameter and every claim about trust in a docstring or in the specs in
+  `specification/` must be accurate and needed. Don't add a parameter whose use the docstring can't
   explain.
 - taf is public: don't reference private repositories, closed-source paths, or
   how a downstream product uses taf internally. Describe the behaviour instead.
@@ -76,14 +76,15 @@
 
 - `CHANGELOG.md` is edited by hand (Keep a Changelog). Add one short line per
   change at the top of the right section under `## [Unreleased]`, ending in a PR
-  link like `([842])`. Add the link definition below the section; link
-  definitions are sorted by PR number, highest first.
-- One commit with a Conventional Commits subject (`fix:`, `feat(spec1):`,
+  link like `([842])`. Add the link definition at the end of the
+  `## [Unreleased]` block, where link definitions are sorted by PR number,
+  highest first.
+- One commit with a Conventional Commits subject (`fix:`, `feat(updater):`,
   `test:`, ...). The reasoning for the change goes in the commit body.
 - Whether to create or switch branches, or split work into stacked PRs, is up to
   the developer. Don't do it unless asked.
 - Pre-commit runs black, flake8 (complexity limit 18), bandit and mypy. Run
   `pre-commit run --all-files` before pushing.
-- PR bodies follow `.github/PULL_REQUEST_TEMPLATE.md`: a short description with
-  `Closes #N`, and the checklist, where items that don't apply are struck through
-  (`~~text~~`).
+- PR bodies follow `.github/PULL_REQUEST_TEMPLATE.md`: replace the description
+  placeholder with a short description, with `Closes #N` when the PR fixes an
+  issue. The checklist is for the reviewer.
