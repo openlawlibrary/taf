@@ -1,0 +1,89 @@
+# taf - guidelines for coding agents
+
+> This file is also available as `AGENTS.md` (symlink).
+
+## Changes
+
+- Make the smallest change that solves the problem, by reusing the existing code
+  as much as possible. If the existing way looks wrong, say so and ask before
+  changing it.
+- Before committing, check whether the change can be simpler (less new API, fewer
+  helpers, smaller tests).
+- Do only what was asked: no options, fields, flags or query conditions the task
+  doesn't need, and no refactors or new designs unless asked.
+- Use descriptive names. Functions preferably start with a verb, such as `get_`
+  or `create_`.
+- Keep important names and constants in one module, not scattered through the code.
+- Changes and tests have to work on Windows as well as Linux. Store and compare
+  git and TUF paths with `/` separators (`Path(...).as_posix()`).
+
+## Tests
+
+### Reuse what exists
+
+- Before writing setup, check the fixtures and helpers in `taf/tests/conftest.py`
+  and in the `conftest.py` files of the test's folder and its parents.
+  Updater tests also have helpers in `taf/tests/test_updater/update_utils.py`.
+- Use the committed test data instead of creating it in the test: keystores in
+  `taf/tests/data/keystores/`, keys descriptions in
+  `taf/tests/data/repository_description_inputs/`.
+- If setup is needed by more than one test, put it in a fixture or helper in the
+  nearest `conftest.py` that covers those tests. Don't copy low-level setup
+  (creating repositories, writing or signing metadata) into each test.
+
+### What to test
+
+- For a bug, first write a test that fails on master, then fix it.
+- Small fixes get one focused test, not a new CLI or integration test suite.
+- Unit tests can use mocks, but they are not enough on their own when a change
+  can affect a whole feature (signing, cloning, updating, validation). Then also
+  test it with real repositories created through taf's API or the fixtures above.
+- Only fake what tests can't have, such as YubiKeys and prompts, and use the
+  existing fakes for that.
+- No tests that add nothing: no tests for trivial guards, output formatting, the
+  wording of an error on a rare failure path, or tests that only check mocked
+  prompts or strings.
+- Before saying a change works, run it through the real code path, the CLI or
+  API on real repositories, and say what you ran and what you didn't. Passing
+  unit tests with mocks don't show that a feature works.
+
+## Where code goes
+
+- Before adding code to a module, check the existing patterns in the related
+  code and follow them: what the module is responsible for, and how similar
+  things are added there (for example, a new updater check is its own pipeline
+  step with its own condition).
+- Where taf has to behave like python-tuf, compare the whole procedure with
+  python-tuf's source (traversal order, nested delegations, path separators,
+  what happens to the value afterwards), not only the function being replaced.
+
+## Comments, docstrings and docs
+
+- Don't add comments that explain why the code was changed; that goes in the
+  commit body or the PR. A short comment is fine when the reason for the code
+  itself isn't clear from reading it. No comments that repeat the code or a
+  test's name.
+- Keep comments and docstrings short, two or three lines, in plain everyday
+  words, without bold or all caps for emphasis (including "MUST" or "SHOULD").
+- No issue or PR numbers in code comments or docstrings.
+- Every parameter and every claim about trust in a docstring or spec must be
+  accurate and needed. Don't add a parameter whose use the docstring can't
+  explain.
+- taf is public: don't reference private repositories, closed-source paths, or
+  how a downstream product uses taf internally. Describe the behaviour instead.
+
+## Changelog, commits and PRs
+
+- `CHANGELOG.md` is edited by hand (Keep a Changelog). Add one short line per
+  change at the top of the right section under `## [Unreleased]`, ending in a PR
+  link like `([842])`. Add the link definition below the section; link
+  definitions are sorted by PR number, highest first.
+- One commit with a Conventional Commits subject (`fix:`, `feat(spec1):`,
+  `test:`, ...). The reasoning for the change goes in the commit body.
+- Whether to create or switch branches, or split work into stacked PRs, is up to
+  the developer. Don't do it unless asked.
+- Pre-commit runs black, flake8 (complexity limit 18), bandit and mypy. Run
+  `pre-commit run --all-files` before pushing.
+- PR bodies follow `.github/PULL_REQUEST_TEMPLATE.md`: a short description with
+  `Closes #N`, and the checklist, where items that don't apply are struck through
+  (`~~text~~`).
