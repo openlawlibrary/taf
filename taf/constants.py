@@ -8,6 +8,8 @@ METADATA_DIRECTORY_NAME = "metadata"
 
 DEFAULT_RSA_SIGNATURE_SCHEME = "rsa-pkcs1v15-sha256"
 DEFAULT_ECDSA_SIGNATURE_SCHEME = "ecdsa-sha2-nistp256"
+# older taf versions can't read metadata that lists ML-DSA keys
+ML_DSA_MIN_TAF_VERSION = "0.43.0"
 
 CAPSTONE = "capstone"
 PROTECTED_DIRECTORY_NAME = "protected"

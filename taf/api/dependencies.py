@@ -112,7 +112,7 @@ def add_dependency(
         raise TAFError("Authentication repository's path not provided")
 
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
     if not auth_repo.is_git_repository_root:
         taf_logger.error(f"{path} is not a git repository!")
@@ -223,7 +223,7 @@ def remove_dependency(
         raise TAFError("Authentication repository's path not provided")
 
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
     if not auth_repo.is_git_repository_root:
         print(f"{path} is not a git repository!")

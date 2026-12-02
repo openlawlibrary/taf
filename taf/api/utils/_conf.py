@@ -1,9 +1,14 @@
 import json
 
-from taf.tuf.keys import get_sslib_key_from_value, _get_legacy_keyid
+from taf.exceptions import TAFError
+from taf.tuf.keys import get_metadata_key, _get_legacy_keyid
 from taf.log import taf_logger
 from pathlib import Path
-from typing import Dict, Optional, Union
+from typing import TYPE_CHECKING, Dict, Optional, Union
+
+if TYPE_CHECKING:
+    from securesystemslib.signer import SSlibKey
+    from taf.auth_repo import AuthenticationRepository
 
 
 def find_taf_directory(path: Union[Path, str]) -> Optional[Path]:
@@ -65,10 +70,13 @@ def missing_keystore_message(path: Union[str, Path]) -> str:
     return f"No keystore provided, and no default keystore found at {taf_directory / 'keystore'}"
 
 
-def build_keys_name_mapping(raw_mapping: Dict) -> Dict[str, str]:
+def build_keys_name_mapping(
+    raw_mapping: Dict, metadata_keys: Optional[Dict[str, "SSlibKey"]] = None
+) -> Dict[str, str]:
     """
     Internal helper to turn a raw key_name -> key_data mapping into the
-    legacy key_id -> key_name mapping used elsewhere.
+    legacy key_id -> key_name mapping used elsewhere. A key listed in
+    metadata_keys gets the scheme listed there, even if key_data has another.
     """
     keys_name_mappings: Dict[str, str] = {}
 
@@ -78,11 +86,11 @@ def build_keys_name_mapping(raw_mapping: Dict) -> Dict[str, str]:
         if "public" in key_data:
             pub_key = key_data["public"]
             try:
-                ssl_pub_key = get_sslib_key_from_value(pub_key, scheme=scheme)
+                ssl_pub_key = get_metadata_key(pub_key, metadata_keys or {}, scheme)
                 key_id = _get_legacy_keyid(ssl_pub_key)
                 keys_name_mappings[key_id] = key_name
-            except ValueError:
-                taf_logger.log("NOTICE", f"Invalid public key {key_name}")
+            except TAFError as e:
+                taf_logger.log("NOTICE", f"Skipping key {key_name}: {e}")
 
         elif "keyid" in key_data:
             key_id = key_data["keyid"]
@@ -93,7 +101,10 @@ def build_keys_name_mapping(raw_mapping: Dict) -> Dict[str, str]:
 
 def read_keys_name_mapping(
     keys_description: Optional[Union[str, Path, Dict]],
+    auth_repo: Optional["AuthenticationRepository"] = None,
 ) -> Dict:
+    """Return the key id -> key name mapping of the keys description's
+    YubiKeys. Keys listed in auth_repo's metadata get the scheme listed there"""
     keys_name_mappings: Dict = {}
     if keys_description is None:
         return keys_name_mappings
@@ -111,5 +122,7 @@ def read_keys_name_mapping(
             return keys_name_mappings
 
     key_names_mapping = keys_description_data.get("yubikeys")
-
-    return build_keys_name_mapping(key_names_mapping) if key_names_mapping else {}
+    if not key_names_mapping:
+        return {}
+    metadata_keys = auth_repo.get_metadata_keys() if auth_repo is not None else None
+    return build_keys_name_mapping(key_names_mapping, metadata_keys)

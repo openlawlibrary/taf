@@ -3,6 +3,7 @@
 import hashlib
 from typing import Callable, Dict, Optional, Tuple
 
+from cryptography.exceptions import UnsupportedAlgorithm
 from securesystemslib.signer import (
     KEY_FOR_TYPE_AND_SCHEME,
     KEY_TYPE_ECDSA,
@@ -22,7 +23,7 @@ from cryptography.hazmat.primitives.asymmetric.types import PublicKeyTypes
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 
-from taf.exceptions import SchemeNotSpecifiedError, TAFError
+from taf.exceptions import InvalidPublicKeyError, SchemeNotSpecifiedError, TAFError
 from taf.utils import write_private_file
 
 # PGP keys are left out, since they need GnuPG
@@ -36,9 +37,16 @@ KEY_TYPE_OF_SCHEME = {
 SUPPORTED_SCHEMES = sorted(KEY_TYPE_OF_SCHEME)
 
 
+def _load_public_key(public_key_pem: str) -> PublicKeyTypes:
+    try:
+        return load_pem_public_key(public_key_pem.encode(), backend=default_backend())
+    except (ValueError, UnsupportedAlgorithm) as e:
+        raise InvalidPublicKeyError(f"Invalid public key: {e}") from e
+
+
 def is_rsa_public_key(public_key_pem: str) -> bool:
     """Check if public_key_pem is the public key of an RSA key"""
-    return isinstance(load_pem_public_key(public_key_pem.encode()), RSAPublicKey)
+    return isinstance(_load_public_key(public_key_pem), RSAPublicKey)
 
 
 def is_rsa_scheme(scheme: Optional[str]) -> bool:
@@ -116,9 +124,22 @@ def get_sslib_key_from_value(key: str, scheme: Optional[str] = None) -> SSlibKey
     """
     Converts a key from its string representation into an SSlibKey object.
     """
-    key_val = key.encode()
-    crypto_key = load_pem_public_key(key_val, backend=default_backend())
-    return _from_crypto(crypto_key, scheme=scheme)
+    return _from_crypto(_load_public_key(key), scheme=scheme)
+
+
+def get_metadata_key(
+    public_key_pem: str, metadata_keys: Dict[str, SSlibKey], scheme: Optional[str]
+) -> SSlibKey:
+    """Return the key of public_key_pem as listed in metadata_keys, with the
+    scheme listed there, or, if it is not listed, built with scheme. An RSA key
+    does not record its scheme, so it is looked up with each RSA scheme"""
+    public_key = _load_public_key(public_key_pem)
+    schemes = RSA_SCHEMES if isinstance(public_key, RSAPublicKey) else [None]
+    for key_scheme in schemes:
+        keyid = _from_crypto(public_key, key_scheme).keyid
+        if keyid in metadata_keys:
+            return metadata_keys[keyid]
+    return _from_crypto(public_key, scheme)
 
 
 def get_public_key_pem(key: SSlibKey) -> str:
@@ -154,7 +175,10 @@ def _from_crypto(pub: PublicKeyTypes, scheme: Optional[str] = None) -> SSlibKey:
     """Converts pyca/cryptography public key to SSlibKey with legacy keyid.
     scheme is needed for RSA keys. The scheme of other keys is detected.
     """
-    key = SSlibKey.from_crypto(pub)
+    try:
+        key = SSlibKey.from_crypto(pub)
+    except ValueError as e:
+        raise InvalidPublicKeyError(f"Unsupported public key: {e}") from e
     # securesystemslib does not (yet) check if keytype and scheme are compatible
     # https://github.com/secure-systems-lab/securesystemslib/issues/766
     if isinstance(pub, RSAPublicKey):
@@ -166,10 +190,12 @@ def _from_crypto(pub: PublicKeyTypes, scheme: Optional[str] = None) -> SSlibKey:
                 "to commands that take a public key file."
             )
         if not is_rsa_scheme(scheme):
-            raise ValueError(f"scheme '{scheme}' not valid for rsa key")
+            raise InvalidPublicKeyError(f"scheme '{scheme}' not valid for rsa key")
         key = SSlibKey.from_crypto(pub, scheme=scheme)
     elif scheme not in (None, key.scheme):
-        raise ValueError(f"scheme '{scheme}' not valid for {key.keytype} key")
+        raise InvalidPublicKeyError(
+            f"scheme '{scheme}' not valid for {key.keytype} key"
+        )
     # FIXME: include the 'keyid_hash_algorithms' entry in the key portion
     # for legacy taf support purposes once ready to transition current authentication
     # repositories metadata over to new taf, we can safely remove the field

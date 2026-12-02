@@ -92,7 +92,7 @@ def add_role(
     elif auth_repo.pin_manager is None:
         auth_repo.pin_manager = pin_manager
 
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     if not parent_role:
@@ -192,7 +192,7 @@ def add_role_paths(
     elif auth_repo.pin_manager is None:
         auth_repo.pin_manager = pin_manager
 
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     parent_role = auth_repo.find_delegated_roles_parent(delegated_role)
@@ -260,7 +260,7 @@ def add_roles(
     """
 
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     roles_keys_data_new = _initialize_roles_and_keystore_for_existing_repo(
@@ -373,7 +373,7 @@ def add_signing_key(
     roles_keys = {role: [pub_key] for role in roles}
 
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     with manage_repo_and_signers(
@@ -443,7 +443,7 @@ def revoke_signing_key(
     """
 
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     roles_to_update = roles or auth_repo.find_keysid_roles([key_id])
@@ -529,7 +529,7 @@ def rotate_signing_key(
 
     pub_key = _load_pub_key_from_file(pub_key_path, scheme)
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
     roles = roles or auth_repo.find_keysid_roles([key_id])
 

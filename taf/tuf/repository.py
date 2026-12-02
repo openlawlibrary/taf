@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Union
 from securesystemslib.exceptions import StorageError
 from cryptography.hazmat.primitives import serialization
 
-from securesystemslib.signer import Signer
+from securesystemslib.signer import KEY_TYPE_MLDSA, Signer
 
 from taf import YubikeyMissingLibrary
 
@@ -46,7 +46,9 @@ from tuf.api.metadata import (
     Delegations,
 )
 from tuf.api.serialization.json import JSONSerializer
+from taf.constants import ML_DSA_MIN_TAF_VERSION
 from taf.exceptions import InvalidKeyError, SignersNotLoaded, TAFError, TargetsError
+from taf.log import taf_logger
 from taf.models.types import RolesIterator, RolesKeysData, TargetsRole
 from taf.tuf.keys import (
     SSlibKey,
@@ -68,6 +70,15 @@ MAIN_ROLES = ["root", "targets", "snapshot", "timestamp"]
 DISABLE_KEYS_CACHING = False
 HASH_FUNCTION = "sha256"
 HASH_ALGS = ["sha256", "sha512"]
+
+
+def _warn_if_ml_dsa_keys(keys) -> None:
+    if any(key.keytype == KEY_TYPE_MLDSA for key in keys):
+        taf_logger.warning(
+            "Adding ML-DSA keys breaks validation of this repository in taf versions "
+            f"older than {ML_DSA_MIN_TAF_VERSION}. Everyone who validates or "
+            f"updates it needs taf {ML_DSA_MIN_TAF_VERSION} or newer."
+        )
 
 
 class FakeDelegatedRole:
@@ -337,6 +348,7 @@ class MetadataRepository(Repository):
                             parent_role.add_key(key, role)
                             added_keys[role].append(key)
 
+        _warn_if_ml_dsa_keys(key for keys in added_keys.values() for key in keys)
         return added_keys, already_added_keys, invalid_keys
 
     def add_signers_to_cache(self, roles_signers: Dict):
@@ -694,6 +706,9 @@ class MetadataRepository(Repository):
                 for public_key in keys:
                     key_id = _get_legacy_keyid(public_key)
                     public_keys[role_name][key_id] = public_key
+        _warn_if_ml_dsa_keys(
+            key for role_keys in public_keys.values() for key in role_keys.values()
+        )
         return public_keys
 
     def create_delegated_roles(
@@ -957,6 +972,17 @@ class MetadataRepository(Repository):
                 return []
             keys = self.signed_obj(parent).delegations.keys
         return [keys[key_id] for key_id in self.get_keyids_of_role(role_name)]
+
+    def get_metadata_keys(self) -> Dict[str, SSlibKey]:
+        """Return the keys of all roles, by key id. Empty if there is no
+        metadata yet"""
+        if not (self.metadata_path / "root.json").is_file():
+            return {}
+        return {
+            key.keyid: key
+            for role in self.get_all_roles()
+            for key in self.get_public_keys_of_role(role)
+        }
 
     def get_paths_of_role(self, role_name: str) -> List:
         """

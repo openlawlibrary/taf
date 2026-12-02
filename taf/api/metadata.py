@@ -38,11 +38,11 @@ def add_key_names(
 
     commit_msg = commit_msg or git_commit_message("add-key-names")
 
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     if not keys_name_mappings:
         raise TAFError(f"{keys_description} is not a valid keys description json file")
 
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
     existing_mapping = auth_repo.keys_name_mappings
     for key_id, key_name in dict(keys_name_mappings).items():
         if key_id in existing_mapping and key_name == keys_name_mappings[key_id]:
@@ -194,7 +194,7 @@ def update_metadata_expiration_date(
     """
 
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
     if start_date is None:
         start_date = datetime.now()
@@ -274,7 +274,7 @@ def update_snapshot_and_timestamp(
     """
 
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     with manage_repo_and_signers(

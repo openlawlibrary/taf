@@ -159,6 +159,10 @@ role in `keys-description`. Commands that generate keys or read a public key fil
 `rsa-pkcs1v15-sha384`, `rsa-pkcs1v15-sha512`, `rsassa-pss-sha256`, `rsassa-pss-sha384`,
 `rsassa-pss-sha512`, `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`, `ed25519`, `ml-dsa-44/1`, `ml-dsa-65/1` and `ml-dsa-87/1`.
 YubiKeys support all of them except `ecdsa-sha2-nistp521` and the `ml-dsa` schemes, and `ed25519` needs YubiKey firmware 5.7 or newer.
+taf versions older than 0.43.0 can't validate a repository with `ml-dsa` keys, so everyone who validates or
+updates it needs taf 0.43.0 or newer.
+For a key in `yubikeys` or `keys-mapping.json` that the repository's metadata already lists, taf uses the
+scheme listed in metadata, so `scheme` can be left out there.
 
 ## Commands
 

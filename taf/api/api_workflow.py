@@ -128,8 +128,10 @@ def read_keys_name_mapping_from_auth(auth_repo: AuthenticationRepository) -> Dic
         )
         return {}
 
-    raw_mapping = root_auth_repo.get_keys_mapping() or {}
-    return build_keys_name_mapping(raw_mapping)
+    raw_mapping = root_auth_repo.get_keys_mapping()
+    if not raw_mapping:
+        return {}
+    return build_keys_name_mapping(raw_mapping, auth_repo.get_metadata_keys())
 
 
 def _setup_auth_repo_and_signers(

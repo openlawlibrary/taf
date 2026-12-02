@@ -97,7 +97,7 @@ def add_target_repo(
         None
     """
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     if library_dir is None:
@@ -452,7 +452,7 @@ def register_target_files(
     elif auth_repo.pin_manager is None:
         auth_repo.pin_manager = pin_manager
 
-    keys_name_mappings = read_keys_name_mapping(roles_key_infos)
+    keys_name_mappings = read_keys_name_mapping(roles_key_infos, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     added_targets_data, removed_targets_data = auth_repo.get_all_target_files_state()
@@ -539,7 +539,7 @@ def remove_target_repo(
         None
     """
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     tarets_updated = _remove_from_repositories_json(auth_repo, target_name)
@@ -681,7 +681,7 @@ def update_target_repos_from_repositories_json(
         )
 
     auth_repo = AuthenticationRepository(path=repo_path, pin_manager=pin_manager)
-    auth_repo.add_key_names(read_keys_name_mapping(keys_description))
+    auth_repo.add_key_names(read_keys_name_mapping(keys_description, auth_repo))
     register_target_files(
         path=repo_path,
         pin_manager=pin_manager,
@@ -732,7 +732,7 @@ def update_and_sign_targets(
     """
     repo_path = Path(path).resolve()
     auth_repo = AuthenticationRepository(path=repo_path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(roles_key_infos)
+    keys_name_mappings = read_keys_name_mapping(roles_key_infos, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     if library_dir is None:

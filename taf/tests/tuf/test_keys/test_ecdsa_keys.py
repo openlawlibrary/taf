@@ -6,7 +6,7 @@ from cryptography.hazmat.primitives.asymmetric.ec import (
 )
 
 from taf.constants import DEFAULT_ECDSA_SIGNATURE_SCHEME, DEFAULT_RSA_SIGNATURE_SCHEME
-from taf.exceptions import SchemeNotSpecifiedError
+from taf.exceptions import InvalidPublicKeyError, SchemeNotSpecifiedError
 from taf.signers.keystore import create_signer_from_keystore_file
 from taf.tuf.keys import (
     generate_keypair,
@@ -62,7 +62,7 @@ def test_get_sslib_key_from_value_detects_ecdsa_curve():
 def test_get_sslib_key_from_value_rejects_mismatched_scheme_for_ecdsa_key():
     _, public_pem = _ec_keypair_pem()
 
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidPublicKeyError):
         get_sslib_key_from_value(public_pem, "rsassa-pss-sha256")
 
 

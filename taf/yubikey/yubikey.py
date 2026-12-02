@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from functools import wraps
 from getpass import getpass
 from pathlib import Path
-from typing import Callable, Dict, Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
@@ -17,12 +17,11 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from taf.api.utils._conf import find_taf_directory
 from taf.tuf.keys import (
-    RSA_SCHEMES,
     _get_legacy_keyid,
     generate_keypair,
+    get_metadata_key,
     get_public_key_pem,
     get_sslib_key_from_value,
-    is_rsa_public_key,
     is_rsa_scheme,
 )
 from taf.yubikey.yubikey_manager import PinManager
@@ -48,7 +47,7 @@ from taf.config import load_config
 from taf.exceptions import (
     InvalidConfigError,
     InvalidPINError,
-    SchemeNotSpecifiedError,
+    TAFError,
     YubikeyError,
 )
 from taf.utils import get_pin_for
@@ -414,42 +413,18 @@ def get_piv_public_keys_tuf(scheme=None, serial=None, taf_repo=None) -> dict:
         - YubikeyError
     """
     taf_logger.debug(f"Extracting TUF-format public keys from serial={serial}")
-    metadata_keys = _get_metadata_keys(taf_repo)
+    metadata_keys = taf_repo.get_metadata_keys() if taf_repo is not None else {}
     keys: dict = {}
     for dev_serial, slot_pems in get_piv_public_keys_pem(serial=serial).items():
         dev_keys = {}
         for slot, pub_key_pem in slot_pems.items():
             try:
-                dev_keys[slot] = _get_slot_key(pub_key_pem, metadata_keys, scheme)
-            except (SchemeNotSpecifiedError, ValueError):
+                dev_keys[slot] = get_metadata_key(pub_key_pem, metadata_keys, scheme)
+            except TAFError:
                 taf_logger.debug(f"Skipping slot={slot}, its key does not fit {scheme}")
                 continue
         keys[dev_serial] = dev_keys
     return keys
-
-
-def _get_metadata_keys(taf_repo) -> Dict[str, SSlibKey]:
-    """Return the keys listed in taf_repo's metadata, by key id. Empty if there
-    is no taf_repo, or it has no metadata yet"""
-    if taf_repo is None or not (taf_repo.metadata_path / "root.json").is_file():
-        return {}
-    return {
-        key.keyid: key
-        for role in taf_repo.get_all_roles()
-        for key in taf_repo.get_public_keys_of_role(role)
-    }
-
-
-def _get_slot_key(public_key_pem, metadata_keys, scheme) -> SSlibKey:
-    """Return the key of a YubiKey slot as listed in metadata_keys, or, if it is
-    not listed, built with scheme. An RSA key does not record its scheme, so it
-    is looked up with each RSA scheme"""
-    schemes = RSA_SCHEMES if is_rsa_public_key(public_key_pem) else [None]
-    for key_scheme in schemes:
-        keyid = get_sslib_key_from_value(public_key_pem, key_scheme).keyid
-        if keyid in metadata_keys:
-            return metadata_keys[keyid]
-    return get_sslib_key_from_value(public_key_pem, scheme)
 
 
 def list_connected_yubikeys():
@@ -1023,17 +998,7 @@ def setup(
             private_key = load_pem_private_key(generated_pem, None, default_backend())
         else:
             taf_logger.debug("Loading provided private key PEM...")
-            try:
-                private_key = load_pem_private_key(
-                    private_key_pem, None, default_backend()
-                )
-            except TypeError:
-                pem_pwd = getpass("Enter pem file password:\n")
-                if pem_pwd:
-                    pem_pwd = pem_pwd.encode()
-                private_key = load_pem_private_key(
-                    private_key_pem, pem_pwd, default_backend()
-                )
+            private_key = load_pem_private_key(private_key_pem, None, default_backend())
 
         _check_key_support(ctrl, serial, private_key)
 

@@ -85,6 +85,10 @@ class InvalidKeyError(TAFError):
         )
 
 
+class InvalidPublicKeyError(TAFError):
+    """A public key can't be read, or its signing scheme doesn't fit it"""
+
+
 class InvalidOrMissingMetadataError(TAFError):
     pass
 

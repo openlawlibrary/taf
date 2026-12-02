@@ -1,6 +1,7 @@
 import json
 import shutil
 from pathlib import Path
+from typing import Optional
 
 import pytest
 
@@ -120,25 +121,28 @@ def test_key_of_two_roles_is_named_after_the_role_whose_keys_are_loaded(
     assert auth_repo.keys_name_mappings[key_id] == "shared_role"
 
 
-@pytest.mark.parametrize("description_name", ["David", "shared_role"])
+@pytest.mark.parametrize(
+    "description_name, scheme",
+    [
+        ("David", DEFAULT_RSA_SIGNATURE_SCHEME),
+        ("shared_role", DEFAULT_RSA_SIGNATURE_SCHEME),
+        ("David", None),
+    ],
+)
 def test_key_name_from_keys_description_is_used_for_every_role_of_the_key(
     auth_repo: AuthenticationRepository,
     roles_keystore: str,
     pin_manager: PinManager,
     description_name: str,
+    scheme: Optional[str],
 ):
     key_id = _add_role_with_key_of_targets1(auth_repo, roles_keystore, pin_manager)
     auth_repo = AuthenticationRepository(path=auth_repo.path, pin_manager=pin_manager)
-    public_key = (Path(roles_keystore) / "targets1.pub").read_text()
-    keys_description = {
-        "yubikeys": {
-            description_name: {
-                "public": public_key,
-                "scheme": DEFAULT_RSA_SIGNATURE_SCHEME,
-            }
-        }
-    }
-    auth_repo.add_key_names(read_keys_name_mapping(keys_description))
+    key_data = {"public": (Path(roles_keystore) / "targets1.pub").read_text()}
+    if scheme is not None:
+        key_data["scheme"] = scheme
+    keys_description = {"yubikeys": {description_name: key_data}}
+    auth_repo.add_key_names(read_keys_name_mapping(keys_description, auth_repo))
 
     for role in ("targets", "shared_role"):
         load_signers(auth_repo, role, keystore=roles_keystore)
