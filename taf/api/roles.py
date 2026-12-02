@@ -975,6 +975,7 @@ def list_keys_of_role(
     ]
 
 
+@check_if_clean_and_synced
 @log_on_start(DEBUG, "Removing role {role:s}", logger=taf_logger)
 @log_on_end(DEBUG, "Finished removing the role", logger=taf_logger)
 @log_on_error(
@@ -984,7 +985,6 @@ def list_keys_of_role(
     on_exceptions=TAFError,
     reraise=True,
 )
-@check_if_clean_and_synced
 def remove_role(
     path: str,
     pin_manager: PinManager,

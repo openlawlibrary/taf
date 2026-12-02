@@ -15,6 +15,7 @@ from taf.log import Path, taf_logger
 from taf.auth_repo import AuthenticationRepository
 
 
+@check_if_clean_and_synced
 @log_on_error(
     ERROR,
     "An error occurred while adding key names: {e}",
@@ -22,7 +23,6 @@ from taf.auth_repo import AuthenticationRepository
     on_exceptions=TAFError,
     reraise=False,
 )
-@check_if_clean_and_synced
 def add_key_names(
     path: str,
     keys_description: Union[Path, Dict],
