@@ -85,6 +85,10 @@ class InvalidKeyError(TAFError):
         )
 
 
+class InvalidPublicKeyError(TAFError):
+    """A public key can't be read, or its signing scheme doesn't fit it"""
+
+
 class InvalidOrMissingMetadataError(TAFError):
     pass
 
@@ -223,6 +227,10 @@ class SnapshotMetadataUpdateError(MetadataUpdateError):
 
 class SigningError(TAFError):
     pass
+
+
+class SchemeNotSpecifiedError(TAFError):
+    """An RSA key's signing scheme was needed but not given"""
 
 
 class TargetsError(TAFError):
