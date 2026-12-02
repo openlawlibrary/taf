@@ -624,6 +624,44 @@ def test_read_and_check_single_yubikey_prompts_when_multiple_slots_occupied(
     assert public_key.keyid == auth_key.keyid
 
 
+def test_read_and_check_single_yubikey_reuses_only_keys_of_the_roles_scheme(
+    fake_yubikey, keystore_of_scheme, create_auth_repo
+):
+    # SIGNATURE holds root1, an RSA key listed in metadata
+    scheme = "ecdsa-sha2-nistp256"
+    ecdsa_keystore = keystore_of_scheme(scheme)
+    yk.setup(
+        pin="123456",
+        serial=fake_yubikey.serial,
+        cert_cn="ECDSA key",
+        private_key_pem=(ecdsa_keystore / "targets").read_bytes(),
+        slot=SLOT.AUTHENTICATION,
+    )
+    ecdsa_key = create_signer_from_keystore_file(ecdsa_keystore, "targets").public_key
+
+    with mock.patch("click.prompt", side_effect=AssertionError("asked for a slot")):
+        result = yk._read_and_check_single_yubikey(
+            role="new_role",
+            key_name="new_role1",
+            taf_repo=create_auth_repo(),
+            pin_manager=_pin_manager(fake_yubikey),
+            registering_new_key=True,
+            creating_new_key=False,
+            pin_confirm=False,
+            pin_repeat=False,
+            prompt_message=None,
+            retrying=False,
+            yubikeys_to_skip=None,
+            key_id_pins=None,
+            scheme=scheme,
+        )
+
+    assert result is not None
+    public_key, _, _, slot = result
+    assert slot == SLOT.AUTHENTICATION
+    assert public_key.keyid == ecdsa_key.keyid
+
+
 def test_prompt_for_new_key_slot_auto_selects_sole_free_slot():
     # SIGNATURE, KEY_MANAGEMENT and CARD_AUTH are occupied - AUTHENTICATION
     # is the only free slot, so there's nothing to ask about.

@@ -566,6 +566,20 @@ def _prompt_for_new_key_slot(serial_num, occupied_slots):
     return _prompt_for_slot(serial_num, options)
 
 
+def _get_keys_of_scheme(serial_num, taf_repo, scheme) -> dict:
+    """Return the keys in the YubiKey's slots that have scheme, by slot, or all
+    keys if scheme is None. A key listed in taf_repo's metadata has the scheme
+    listed there"""
+    keys = get_piv_public_keys_tuf(
+        scheme=scheme, serial=serial_num, taf_repo=taf_repo
+    ).get(serial_num, {})
+    return {
+        slot: key
+        for slot, key in keys.items()
+        if scheme is None or key.scheme == scheme
+    }
+
+
 def _read_and_check_single_yubikey(
     role,
     key_name,
@@ -631,9 +645,7 @@ def _read_and_check_single_yubikey(
         slot = _prompt_for_new_key_slot(serial_num, occupied.keys())
         public_key = None
     else:
-        device_keys = get_piv_public_keys_tuf(
-            scheme=scheme, serial=serial_num, taf_repo=taf_repo
-        ).get(serial_num, {})
+        device_keys = _get_keys_of_scheme(serial_num, taf_repo, scheme)
         if not device_keys:
             print(
                 f"YubiKey serial={serial_num} has no key that can be reused for "
