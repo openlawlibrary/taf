@@ -19,8 +19,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
-[838]: https://github.com/openlawlibrary/taf/pull/838
 [840]: https://github.com/openlawlibrary/taf/pull/840
+[838]: https://github.com/openlawlibrary/taf/pull/838
 
 
 ## [0.42.2]
