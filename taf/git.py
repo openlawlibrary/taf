@@ -702,14 +702,20 @@ class GitRepository:
                 if remote_branch is not None:
                     return remote_branch
 
-                # finally, check remote branch
-                if self.has_remote():
-                    return branch_name in self._git(
-                        "ls-remote --heads origin {}",
-                        branch_name,
-                        log_error_msg=f"Repo {self.name}: could check if the branch exists in the remote repository",
-                        reraise_error=True,
-                    )
+            # finally, check remote branch
+            if self.has_remote():
+                ref = f"refs/heads/{branch_name}"
+                output = self._git(
+                    "ls-remote --heads origin {}",
+                    ref,
+                    log_error_msg=f"Repo {self.name}: could not check if the branch exists in the remote repository",
+                    reraise_error=True,
+                )
+                return any(
+                    line.split("\t")[-1].strip() == ref
+                    for line in output.splitlines()
+                    if line.strip()
+                )
 
         return False
 

@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- Match exact ref in `branch_exists` remote lookup ([851])
 - Merge auth commits when updating with `no_targets` ([842])
 - Make generated private keys readable only by their owner ([839])
 - Show errors of `taf keystore generate` ([839])
@@ -40,6 +41,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Use the re-entered PIN after a PIN mismatch ([839])
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
+[851]: https://github.com/openlawlibrary/taf/pull/851
 [842]: https://github.com/openlawlibrary/taf/pull/842
 [839]: https://github.com/openlawlibrary/taf/pull/839
 [838]: https://github.com/openlawlibrary/taf/pull/838
