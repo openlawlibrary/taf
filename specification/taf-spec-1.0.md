@@ -161,6 +161,12 @@ header fields:
 | `fork.commit-from` | An entry of `from`. It is the first parent of this branch's first entry |
 | `fork.parent-tip` | The last entry of `from` when this branch's ref file was added |
 
+A branch has a `fork` when it starts from an entry of another ref and diverges from that ref.
+`commit-from` says where it started, and `parent-tip` where `from` was at the time, so the entries
+of `from` after `commit-from`, up to `parent-tip`, are the ones the branch doesn't build on. Readers
+check that `commit-from` is a signed entry of `from` and the branch's first parent
+(`ref.fork-listed`), and that `parent-tip` was the last entry of `from` (`ref.fork-tip`).
+
 Header fields other than `entries` and `fork` are kept as they are. taf only checks that they never
 change.
 
