@@ -8,6 +8,13 @@ repositories. Everything else in the [TAF specification](taf-spec.md) still appl
 The earlier layout, one target file per repository that names a branch and a commit, is called the
 *legacy layout* in this document.
 
+In the legacy layout each update overwrites that file, so a branch's history only exists across auth
+commits, and readers only check the branch the file names. Version 1.0 gives every authenticated ref
+its own file that only grows, so every signed commit of every ref stays on record and is checked.
+It adds pointers, such as a release that moves from build to build, whose moves are signed with a
+time, so a reader can tell which commit was current at a given time. And it names each check a
+reader runs, so that implementations and tests share ids.
+
 What changed from the legacy layout, and why, is in
 [changes and security considerations](taf-spec-1.0-changes.md).
 
@@ -17,15 +24,22 @@ The key words MUST, MUST NOT, SHOULD and MAY are to be read as described in RFC 
 
 | Term | Meaning |
 | --- | --- |
+| Reader | A program that validates an auth repo and its data repos, such as taf's updater |
 | Auth repo | An authentication repository |
 | Data repo | A target repository listed in the auth repo |
-| Auth commit | A commit on the auth repo's default branch. Readers validate auth commits in first-parent order |
-| Ref | A git ref of a data repo, written `refs/heads/<name>`, or a ref outside `refs/heads/` ([3.8](#38-refs-outside-refsheads)) |
-| Ref file | A target file in the auth repo that records the signed state of one ref |
-| Entry | One data repo commit listed in a ref file |
-| Signed position | The commit a ref is at according to its ref file |
+| Auth commit | A commit on the auth repo's default branch. Commits on other branches of the auth repo aren't auth commits. Readers validate auth commits in first-parent order |
+| Ref | A ref of a data repo that the auth repo signs: `refs/heads/<name>`, or a ref outside `refs/heads/` ([3.8](#38-refs-outside-refsheads)) |
+| Git ref | Where a ref actually is in a data repo. It isn't signed ([6](#6-git-refs)) |
+| Ref file | A target file under `targets/<namespace>/<repo>/refs/` ([3.1](#31-paths)). Most record the signed state of one ref; a moves file records a pointer's moves, and `current.json` the current pointer ([3.2](#32-kinds)) |
+| Authenticated | A ref is authenticated when it has a ref file. A commit is authenticated when an entry lists it |
+| Entry | A record in a ref file that lists one data repo commit, with optional other fields ([3.3](#33-entries)) |
+| Pointer | A ref that follows the entries of other refs instead of listing its own ([3.6](#36-pointers-and-moves)) |
+| Move | A signed record that a pointer is at a commit from a given time until its next move ([3.6](#36-pointers-and-moves)) |
+| Signed position | The commit a ref is at according to the auth repo, like the tip of a branch in git: the last entry of its ref file, or for a pointer its last move |
 | Clock | The time a reader validates at. Readers MUST accept it as an input, so that a library can be validated as of a past time |
 | Finding | The result of a failed check: the check id, the data repo, the ref, the auth commit and a message. A finding is an error or a warning |
+
+Checks are named by an id, such as `ref.schema`, listed in [8](#8-validation).
 
 ## 2 Spec version
 
@@ -80,10 +94,10 @@ A ref file has one of five kinds. The kind is read from the file name and the co
 
 | Kind | Recognized by | Section |
 | --- | --- | --- |
-| Moves file | its name ends in `.moves.json` | [3.6](#36-pointers-and-moves) |
-| Current pointer | its name is `current.json` | [3.7](#37-the-current-pointer) |
-| List ref | the content is a JSON array | [3.4](#34-list-refs) |
-| Pointer | the content is an object whose `type` is `"sym"` | [3.6](#36-pointers-and-moves) |
+| Moves file | the file's name ends in `.moves.json` | [3.6](#36-pointers-and-moves) |
+| Current pointer | the file's name is `current.json` | [3.7](#37-the-current-pointer) |
+| List ref | the file's content is a JSON array | [3.4](#34-list-refs) |
+| Pointer | the file's content is an object whose `type` is `"sym"` | [3.6](#36-pointers-and-moves) |
 | Branch ref | any other JSON object | [3.5](#35-branch-refs) |
 
 A ref file that doesn't parse as its kind fails `ref.schema`: it isn't UTF-8 JSON, an object has a
@@ -104,6 +118,12 @@ list ref, and any other content fails `ref.schema`.
 | `publish-date` | no | The first day, `YYYY-MM-DD` in UTC, on which a pointer may move onto this commit |
 
 Other fields are kept as they are. taf only checks that they never change.
+
+A ref's entries follow each other in git: each entry's first parent is the previous entry, and a
+first entry without a `fork` ([3.5](#35-branch-refs)) is a root commit or has an entry of another
+ref of the same data repo as its first parent (`ref.follows`). So every commit of a ref is listed.
+A data repo can relax this ([5](#5-unauthenticated-commits)), and refs outside `refs/heads/` follow
+their own rule ([3.8](#38-refs-outside-refsheads)).
 
 ### 3.4 List refs
 
@@ -143,8 +163,9 @@ change.
 
 ### 3.6 Pointers and moves
 
-A pointer names a line of commits across branch refs. Its moves file records where on that line
-the pointer has been.
+A pointer follows the entries of branch refs, such as a release that moves from build to build.
+Its ref file names the refs it follows, and its moves file records each commit it moved to, and
+when.
 
 `release/1.json`:
 
@@ -171,16 +192,21 @@ the pointer has been.
 }
 ```
 
-- Each target entry names a ref and the entry of it the pointer starts following. The first entry
-  creates the pointer, and each later one re-targets it.
-- The pointer's *line* is, for each target entry in order, the target's entries from its start
-  commit on. A commit's position on the line is the last target entry whose part of the line holds
-  it, and its index in that target.
+- Each *target entry* names a ref and the entry of it from which the pointer follows that ref. The
+  first target entry creates the pointer, and each later one re-targets it to another ref.
+- The pointer's *line* orders the commits it may move to, so that each move can be checked to go
+  forward (`moves.forward`). It is, for each target entry in order, the target's entries from its
+  start commit on. A commit's position on the line is the last target entry whose part of the line
+  holds it, and its index in that target. The line isn't a git history: the commits of different
+  targets needn't be related. Each part holds all of its target's entries from the start commit,
+  since the pointer may follow a target past the commit the next target was started from, until it
+  is re-targeted.
 - `frozen-at`, if present, is the last entry. It names the last move. Nothing is added to the
   pointer or its moves file after it.
-- The moves file is `<name>.moves.json` next to the pointer `<name>.json`. Each move names a commit
-  on the line and when the pointer moved there, written `YYYY-MM-DDTHH:MM:SSZ` in UTC. The last move
-  is the pointer's signed position. A moves file whose pointer doesn't exist fails `ref.schema`.
+- The moves file is `<name>.moves.json` next to the pointer `<name>.json`. Each *move* names a
+  commit on the line and the time the pointer moved there, written `YYYY-MM-DDTHH:MM:SSZ` in UTC.
+  From that time until the next move, the pointer is at that commit. The last move is the pointer's
+  signed position. A moves file whose pointer doesn't exist fails `ref.schema`.
 
 ### 3.7 The current pointer
 
@@ -230,22 +256,20 @@ role that owns every ref of a repo lists one pattern per depth of name in use:
 ]
 ```
 
-A ref file SHOULD be signed by the delegated role whose paths cover it. One signed by the
-top-level `targets` role fails `ref.owner`, as a warning: TUF already stops a role from signing a
-path it isn't delegated, so this only catches a mistake in the patterns.
+A ref file SHOULD be signed by a delegated role whose paths cover it. A ref file signed by the
+top-level `targets` role instead fails `ref.owner`, as a warning. It usually means the patterns
+miss a name, such as one with more segments than any pattern. It isn't an error, since TUF already
+stops each role from signing paths that aren't delegated to it.
 
 ## 5 Unauthenticated commits
 
-A data repo MAY allow commits between its listed entries that no ref file names. The setting is
-`allow-unauthenticated-commits` in the repo's `custom` object in `repositories.json`, and is false
-when absent.
+A data repo MAY allow commits between its listed entries that no ref file names, relaxing the rule
+of [3.3](#33-entries). The setting is `allow-unauthenticated-commits` in the repo's `custom` object
+in `repositories.json`, and is false when absent.
 
 - It is read at each auth commit, from `repositories.json` at that commit. For auth commits before
-  the migration commit, the value is the legacy one: `repositories.json` custom data updated with
-  the `custom` object of the repo's legacy target file.
-- While it is false, every commit of a ref is listed: each entry's first parent is the previous
-  entry, and a first entry without a `fork` is a root commit or has an entry of another ref of the
-  same data repo as its first parent (`ref.follows`).
+  the migration commit, it is read as in the legacy layout: from the `custom` object of the repo's
+  legacy target file when it sets the value, and otherwise from `repositories.json`.
 - While it is true, an entry only has to be a first-parent descendant of the previous entry, a
   first entry may have parents that no entry lists (`ref.follows`), and a git ref ahead of its
   signed position is a warning (`gitref.branch`).
@@ -254,16 +278,23 @@ when absent.
 
 ## 6 Git refs
 
-Readers never trust a data repo's git refs. They compare each one with its signed position and
-use the signed position:
+A data repo's git refs aren't signed: whoever serves the data repo can set them. Readers use the
+signed position, and only compare each git ref with it to report one that doesn't match.
+
+A git ref that isn't at its signed position is:
+
+- *behind* when it is at an earlier entry of the ref, or for a pointer, earlier on its line;
+- *ahead* when it isn't behind and is at a descendant of the signed position. Under `refs/heads/`
+  that is a first-parent descendant; outside it, a descendant through any parents;
+- *off* otherwise, including when it is missing.
 
 | Ref | Signed position | Warning | Error |
 | --- | --- | --- | --- |
-| Branch or list ref | its last entry | behind, on the ref's entries | ahead or off. Ahead is a warning while unauthenticated commits are allowed |
-| Ref outside `refs/heads/` | its last entry | behind, on the ref's entries, or ahead: a descendant of the last entry | off |
-| Pointer | its last move | behind, on its line | ahead or off the line |
+| Branch or list ref | its last entry | behind | ahead or off. Ahead is a warning while unauthenticated commits are allowed |
+| Ref outside `refs/heads/` | its last entry | behind or ahead | off |
+| Pointer | its last move | behind | ahead or off |
 
-A missing git ref counts as off. Git refs are checked once, against the last auth commit validated.
+Git refs are checked once, against the last auth commit validated.
 A ref outside `refs/heads/` is often pushed before the auth commit that signs its new position
 lands, so ahead is only a warning for it.
 
