@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- Match exact ref in `branch_exists` remote lookup ([851])
+
+[851]: https://github.com/openlawlibrary/taf/pull/851
 
 ## [0.42.3]
 
