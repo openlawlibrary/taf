@@ -367,6 +367,7 @@ TUF only; at the migration commit, `spec.migration` compares the result with the
 everything before it.
 
 A reader MUST NOT accept an auth commit with an error. It MAY accept the auth commits before it.
+A warning doesn't stop validation, and a reader MUST report it.
 
 There are 21 checks. Each has an id that readers report and tests refer to.
 
