@@ -9,18 +9,57 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- ECDSA, Ed25519 and ML-DSA keys, not only RSA (ML-DSA needs taf 0.43.0 or newer to validate). YubiKeys can hold ECDSA (P-256, P-384) and Ed25519 keys ([839])
+- `--slot` for `taf yubikey export-pub-key` and `taf yubikey export-certificate` ([839])
+- `--serial` for `taf yubikey setup-signing-key` and `taf yubikey setup-test-key` ([839])
 - Draft of the taf 1.0 specification ([840])
 
 ### Changed
 
-- Upgrade to python-tuf 7 and securesystemslib 1.6 ([838])
+- Upgrade to python-tuf 7, securesystemslib 1.6, yubikey-manager 5.9 and cryptography 50 ([838], [839])
+- Generating a key and adding an RSA key need a signing scheme (`--scheme`) ([839])
+- New RSA keys are 3072 bits by default, also on YubiKeys (`--key-size`) ([839])
+- `taf keystore generate` asks before overwriting key files ([839])
+- Keystore paths can't contain '#' or '?' ([839])
+- Improve the signing user experience, e.g. ask for another keystore when keys can't be loaded ([839])
+
+### Removed
+
+- Password-protected keystore files, `--prompt-for-keys`, and generating keys that are not written to a keystore ([839])
+- `pyOpenSSL` dependency ([839])
+
+### Fixed
+
+- Merge auth commits when updating with `no_targets` ([842])
+- Make generated private keys readable only by their owner ([839])
+- Show errors of `taf keystore generate` ([839])
+- Sign with RSA-PSS keys on YubiKeys ([839])
+- Fix finding keys of nested delegated roles ([839])
+- Keep loading keystore files when one of them can't be read ([839])
+- Fix `taf targets update-and-sign` without `--target-type` and `taf yubikey list-slots --serial` ([839])
+- Remove files left behind by a failed command, and keep changes made before it started ([839])
+- Use the re-entered PIN after a PIN mismatch ([839])
+- Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
+
+[842]: https://github.com/openlawlibrary/taf/pull/842
+[840]: https://github.com/openlawlibrary/taf/pull/840
+[839]: https://github.com/openlawlibrary/taf/pull/839
+[838]: https://github.com/openlawlibrary/taf/pull/838
+
+
+## [0.42.3]
+
+### Added
+
+### Changed
 
 ### Removed
 
 ### Fixed
 
-[840]: https://github.com/openlawlibrary/taf/pull/840
-[838]: https://github.com/openlawlibrary/taf/pull/838
+- Merge auth commits when updating with `no_targets` ([842])
+
+[842]: https://github.com/openlawlibrary/taf/pull/842
 
 
 ## [0.42.2]
@@ -2093,7 +2132,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 [keepachangelog]: https://keepachangelog.com/en/1.0.0/
 [semver]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.2...HEAD
+[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.3...HEAD
+[0.42.3]: https://github.com/openlawlibrary/taf/compare/v0.42.2...v0.42.3
 [0.42.2]: https://github.com/openlawlibrary/taf/compare/v0.42.1...v0.42.2
 [0.42.1]: https://github.com/openlawlibrary/taf/compare/v0.42.0...v0.42.1
 [0.42.0]: https://github.com/openlawlibrary/taf/compare/v0.41.0...v0.42.0

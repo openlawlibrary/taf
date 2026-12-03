@@ -1,10 +1,14 @@
 import json
 
-from taf.constants import DEFAULT_RSA_SIGNATURE_SCHEME
-from taf.tuf.keys import get_sslib_key_from_value, _get_legacy_keyid
+from taf.exceptions import TAFError
+from taf.tuf.keys import get_metadata_key, _get_legacy_keyid
 from taf.log import taf_logger
 from pathlib import Path
-from typing import Dict, Optional, Union
+from typing import TYPE_CHECKING, Dict, Optional, Union
+
+if TYPE_CHECKING:
+    from securesystemslib.signer import SSlibKey
+    from taf.auth_repo import AuthenticationRepository
 
 
 def find_taf_directory(path: Union[Path, str]) -> Optional[Path]:
@@ -44,24 +48,49 @@ def find_keystore(path: Union[str, Path]) -> Optional[Path]:
     return None
 
 
-def build_keys_name_mapping(raw_mapping: Dict) -> Dict[str, str]:
+def enter_keystore_path(default: Optional[str] = None) -> Optional[str]:
+    """Ask the user to enter a keystore path. Return default if nothing is
+    entered"""
+    if default is None:
+        prompt = "Enter keystore path: "
+    else:
+        prompt = f"Enter keystore path (default {default}): "
+    return input(prompt).strip() or default
+
+
+def missing_keystore_message(path: Union[str, Path]) -> str:
+    """Message saying that no keystore was given, and where find_keystore
+    looked for the default one"""
+    taf_directory = find_taf_directory(Path(path))
+    if taf_directory is None:
+        return (
+            "No keystore provided, and no .taf directory with a default keystore "
+            f"found in {Path(path).absolute()} or its parent directories"
+        )
+    return f"No keystore provided, and no default keystore found at {taf_directory / 'keystore'}"
+
+
+def build_keys_name_mapping(
+    raw_mapping: Dict, metadata_keys: Optional[Dict[str, "SSlibKey"]] = None
+) -> Dict[str, str]:
     """
     Internal helper to turn a raw key_name -> key_data mapping into the
-    legacy key_id -> key_name mapping used elsewhere.
+    legacy key_id -> key_name mapping used elsewhere. A key listed in
+    metadata_keys gets the scheme listed there, even if key_data has another.
     """
     keys_name_mappings: Dict[str, str] = {}
 
     for key_name, key_data in raw_mapping.items():
-        scheme = key_data.get("scheme", DEFAULT_RSA_SIGNATURE_SCHEME)
+        scheme = key_data.get("scheme")
 
         if "public" in key_data:
             pub_key = key_data["public"]
             try:
-                ssl_pub_key = get_sslib_key_from_value(pub_key, scheme=scheme)
+                ssl_pub_key = get_metadata_key(pub_key, metadata_keys or {}, scheme)
                 key_id = _get_legacy_keyid(ssl_pub_key)
                 keys_name_mappings[key_id] = key_name
-            except ValueError:
-                taf_logger.log("NOTICE", f"Invalid public key {key_name}")
+            except TAFError as e:
+                taf_logger.log("NOTICE", f"Skipping key {key_name}: {e}")
 
         elif "keyid" in key_data:
             key_id = key_data["keyid"]
@@ -70,20 +99,30 @@ def build_keys_name_mapping(raw_mapping: Dict) -> Dict[str, str]:
     return keys_name_mappings
 
 
-def read_keys_name_mapping(keys_description: Optional[Union[str, Path]]) -> Dict:
+def read_keys_name_mapping(
+    keys_description: Optional[Union[str, Path, Dict]],
+    auth_repo: Optional["AuthenticationRepository"] = None,
+) -> Dict:
+    """Return the key id -> key name mapping of the keys description's
+    YubiKeys. Keys listed in auth_repo's metadata get the scheme listed there"""
     keys_name_mappings: Dict = {}
     if keys_description is None:
         return keys_name_mappings
 
-    keys_description_path = Path(keys_description)
-    if not keys_description_path.is_file():
-        return keys_name_mappings
+    if isinstance(keys_description, dict):
+        keys_description_data = keys_description
+    else:
+        keys_description_path = Path(keys_description)
+        if not keys_description_path.is_file():
+            return keys_name_mappings
 
-    try:
-        keys_description_data = json.loads(keys_description_path.read_text())
-    except json.decoder.JSONDecodeError:
-        return keys_name_mappings
+        try:
+            keys_description_data = json.loads(keys_description_path.read_text())
+        except json.decoder.JSONDecodeError:
+            return keys_name_mappings
 
     key_names_mapping = keys_description_data.get("yubikeys")
-
-    return build_keys_name_mapping(key_names_mapping) if key_names_mapping else {}
+    if not key_names_mapping:
+        return {}
+    metadata_keys = auth_repo.get_metadata_keys() if auth_repo is not None else None
+    return build_keys_name_mapping(key_names_mapping, metadata_keys)
