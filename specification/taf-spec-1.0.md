@@ -36,7 +36,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are to be read as described in RFC 
 | Pointer | A ref that follows the entries of other refs instead of listing its own ([3.6](#36-pointers-and-moves)) |
 | Move | A signed record that a pointer is at a commit from a given time until its next move ([3.6](#36-pointers-and-moves)) |
 | Signed position | The commit a ref is at according to the auth repo, like the tip of a branch in git: the last entry of its ref file, or for a pointer its last move |
-| Clock | The time a reader validates at. Readers MUST accept it as an input, so that a library can be validated as of a past time |
+| Reference time | The time a reader validates at. Readers MUST accept it as an input, so that a library can be validated as of a past time |
 | Finding | The result of a failed check: the check id, the data repo, the ref, the auth commit and a message. A finding is an error or a warning |
 
 Checks are named by an id, such as `ref.schema`, listed in [8](#8-validation).
@@ -335,7 +335,7 @@ converted pointers' moves are dated:
 Either way a pointer's last move is its branch's last entry, which is where the legacy branch was.
 A reader can't tell which way was used, so `spec.migration` checks moves by their shape, not their
 dates: every move is on the pointer's line, moves go forward, the last move is the branch's last
-entry, and `moved-at` never goes down and isn't after the clock.
+entry, and `moved-at` never goes down and isn't after the reference time.
 
 ### 7.2 Renames
 
@@ -379,7 +379,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 | `spec.migration` | The migration commit's ref files differ from the conversion of the legacy history before it, with the renames its pointers show. Moves files are checked by their shape ([7.3](#73-moves-of-converted-pointers)). Refs outside `refs/heads/` are ignored ([7.4](#74-the-migration-commit)) | error |
 | `metadata.signed` | TUF rejects the auth commit | error |
 | `metadata.version` | A role's version goes down, or a role's metadata changes without a new version. Versions no longer have to go up by exactly one | error |
-| `metadata.expiry` | The timestamp metadata of the last auth commit has expired at the clock. Readers MUST NOT turn this into a warning | error |
+| `metadata.expiry` | The timestamp metadata of the last auth commit has expired at the reference time. Readers MUST NOT turn this into a warning | error |
 
 ### 8.2 Ref files
 
@@ -401,7 +401,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 | `pointer.frozen` | A pointer entry or a move is added after `frozen-at`, or `frozen-at` isn't the last move ([3.6](#36-pointers-and-moves)) | error |
 | `pointer.targets` | A target names a ref with no ref file, or a start commit that isn't one of its entries. A target of `current.json` that isn't a pointer fails too | error |
 | `moves.forward` | A move's commit isn't on the pointer's line, or its position isn't after the previous move's | error |
-| `moves.not-early` | A move's `moved-at` is before the `publish-date` of its commit, compared as UTC dates, or is after the clock. A commit with no `publish-date` can be moved onto at any time | error |
+| `moves.not-early` | A move's `moved-at` is before the `publish-date` of its commit, compared as UTC dates, or is after the reference time. A commit with no `publish-date` can be moved onto at any time | error |
 | `moves.not-backdated` | A move's `moved-at` is before the previous move's | error |
 | `current.forward` | A `current.json` entry targets a pointer that isn't newer than the previous target, or its `commit` isn't that pointer's first move ([3.7](#37-the-current-pointer)) | error |
 

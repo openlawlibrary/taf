@@ -82,15 +82,15 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
   - a pointer only covers commits that a ref file lists (`pointer.targets`);
   - it never moves backwards or off its line (`moves.forward`);
   - it never moves onto a commit before that commit's `publish-date`, or to a time after the
-    reader's clock (`moves.not-early`);
+    reader's reference time (`moves.not-early`);
   - nothing is added after it is frozen (`pointer.frozen`);
   - `current.json` only switches to a newer pointer, at that pointer's first move (`current.forward`).
 - **What they don't guarantee:** why a pointer was created or re-targeted. A holder of the pointer
   key can create a new pointer over any authenticated branch, including one with older content, and
   switch `current.json` to it. Readers accept it, because no reader check re-derives pointers from
   the branches' contents. The writer is expected to enforce that policy. See [4](#4-accepted-risks-and-open-items).
-- **Implementations must:** use the signed position, never a git ref, and take the clock as an
-  input so that a past state can be checked as of a past time.
+- **Implementations must:** use the signed position, never a git ref, and take the reference time
+  as an input so that a past state can be checked as of a past time.
 
 ### 2.5 Expired metadata
 
