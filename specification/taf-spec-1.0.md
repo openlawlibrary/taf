@@ -77,6 +77,8 @@ targets/<namespace>/<repo>/refs/<category>/<name>.json
   ref `refs/heads/builds/1` of the data repo `example/site`. `<name>` may have several segments.
   Each segment starts with a letter, a digit or `_`, holds only letters, digits, `.`, `_` and `-`,
   and doesn't end in `.lock`. The name has no `..` and doesn't end in `.`, as git requires.
+- Two ref files of a data repo can't name a ref and a ref under it, such as `refs/heads/builds` and
+  `refs/heads/builds/1`, since git can't hold both.
 - A `<category>` other than `heads` is one segment of the same form, and the file is the ref
   `refs/<category>/<name>`: `targets/example/site/refs/container/parts.json` is
   `refs/container/parts` ([3.8](#38-refs-outside-refsheads)).
@@ -100,11 +102,12 @@ A ref file has one of five kinds. The kind is read from the file name and the co
 | Pointer | the file's content is an object whose `type` is `"sym"` | [3.6](#36-pointers-and-moves) |
 | Branch ref | any other JSON object | [3.5](#35-branch-refs) |
 
-A ref file that doesn't parse as its kind fails `ref.schema`: it isn't UTF-8 JSON, an object has a
-duplicate key, an array is empty, or a field is missing or has the wrong form. Pointers, current
-pointers, moves files, their entries and `fork` have exactly the fields shown below. Entries of list
-and branch refs may have more ([3.3](#33-entries)). Outside `refs/heads/` a ref file is always a
-list ref, and any other content fails `ref.schema`.
+A ref file fails `ref.schema` when its name breaks a rule of [3.1](#31-paths) or it doesn't parse
+as its kind: it isn't UTF-8 JSON, an object has a duplicate key, an array is empty, or a field is
+missing or has the wrong form. Pointers, current pointers, moves files, their entries and `fork`
+have exactly the fields shown below. Entries of list and branch refs may have more
+([3.3](#33-entries)). Outside `refs/heads/` a ref file is always a list ref, and any other content
+fails `ref.schema`.
 
 ### 3.3 Entries
 
@@ -385,7 +388,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 
 | Id | Fails when | Level |
 | --- | --- | --- |
-| `ref.schema` | A ref file doesn't parse as its kind ([3](#3-ref-files)) | error |
+| `ref.schema` | A ref file's name breaks a rule of [3.1](#31-paths), or the file doesn't parse as its kind ([3.2](#32-kinds)) | error |
 | `ref.owner` | A ref file is signed by the top-level `targets` role ([4](#4-roles)) | warning |
 | `ref.append-only` | An entry, a move or a header field changed or was removed, or a ref file's kind changed | error |
 | `ref.no-disappear` | A ref file is removed, or a data repo has no git ref for a ref file of the last auth commit | error |
