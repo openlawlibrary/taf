@@ -28,7 +28,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are to be read as described in RFC 
 | Auth repo | An authentication repository |
 | Data repo | A target repository listed in the auth repo |
 | Auth commit | A commit on the auth repo's default branch. Commits on other branches of the auth repo aren't auth commits. Readers validate auth commits in first-parent order |
-| Ref | A ref of a data repo that the auth repo signs: `refs/heads/<name>`, or a ref outside `refs/heads/` ([3.8](#38-refs-outside-refsheads)) |
+| Ref | A ref of a data repo that the auth repo signs, written `refs/<category>/<name>`. Most are branches, `refs/heads/<name>` |
 | Git ref | Where a ref actually is in a data repo. It isn't signed ([6](#6-git-refs)) |
 | Ref file | A target file under `targets/<namespace>/<repo>/refs/` ([3.1](#31-paths)). Most record the signed state of one ref; a moves file records a pointer's moves, and `current.json` the current pointer ([3.2](#32-kinds)) |
 | Authenticated | A ref is authenticated when it has a ref file. A commit is authenticated when an entry lists it |
@@ -69,22 +69,21 @@ Checks are named by an id, such as `ref.schema`, listed in [8](#8-validation).
 Each authenticated ref of a data repo has one ref file:
 
 ```text
-targets/<namespace>/<repo>/refs/heads/<name>.json
 targets/<namespace>/<repo>/refs/<category>/<name>.json
 ```
 
 - The path maps to exactly one git ref: `targets/example/site/refs/heads/builds/1.json` is the
-  ref `refs/heads/builds/1` of the data repo `example/site`. `<name>` may have several segments.
-  Each segment starts with a letter, a digit or `_`, holds only letters, digits, `.`, `_` and `-`,
-  and doesn't end in `.lock`. The name has no `..` and doesn't end in `.`, as git requires.
+  ref `refs/heads/builds/1` of the data repo `example/site`. `<category>` is one segment, usually
+  `heads`. `<name>` may have several segments. Each segment starts with a letter, a digit or `_`,
+  holds only letters, digits, `.`, `_` and `-`, and doesn't end in `.lock`. The name has no `..`
+  and doesn't end in `.`, as git requires.
+- A ref outside `refs/heads/` follows the same rules as any other ref. A data repo may sign one to
+  keep objects available that its signed commits need but don't reach, such as trees that files name
+  only by hash. A reader that fetches the ref's signed position gets them, or the fetch fails.
 - Two ref files of a data repo can't name a ref and a ref under it, such as `refs/heads/builds` and
   `refs/heads/builds/1`, since git can't hold both.
-- A `<category>` other than `heads` is one segment of the same form, and the file is the ref
-  `refs/<category>/<name>`: `targets/example/site/refs/container/parts.json` is
-  `refs/container/parts` ([3.8](#38-refs-outside-refsheads)).
-- Two names are reserved under `refs/heads/`. `refs/heads/current.json` is the repo's current
-  pointer, and any file whose name ends in `.moves.json` is a moves file. Neither stands for a git
-  ref of that name. Outside `refs/heads/` no name is reserved.
+- Two names are reserved. `refs/heads/current.json` is the repo's current pointer, and any file
+  whose name ends in `.moves.json` is a moves file. Neither stands for a git ref of that name.
 - The data repos are the repos listed in `repositories.json`, which also carries their custom data.
   Only a listed repo's files under `refs/` are ref files.
 - Ref names carry no meaning for taf and no order. Refs are ordered by the auth commit that adds
@@ -106,8 +105,7 @@ A ref file fails `ref.schema` when its name breaks a rule of [3.1](#31-paths) or
 as its kind: it isn't UTF-8 JSON, an object has a duplicate key, an array is empty, or a field is
 missing or has the wrong form. Pointers, current pointers, moves files, their entries and `fork`
 have exactly the fields shown below. Entries of list and branch refs may have more
-([3.3](#33-entries)). Outside `refs/heads/` a ref file is always a list ref, and any other content
-fails `ref.schema`.
+([3.3](#33-entries)).
 
 ### 3.3 Entries
 
@@ -125,8 +123,7 @@ Other fields are kept as they are. taf only checks that they never change.
 A ref's entries follow each other in git: each entry's first parent is the previous entry, and a
 first entry without a `fork` ([3.5](#35-branch-refs)) is a root commit or has an entry of another
 ref of the same data repo as its first parent (`ref.follows`). So every commit of a ref is listed.
-A data repo can relax this ([5](#5-unauthenticated-commits)), and refs outside `refs/heads/` follow
-their own rule ([3.8](#38-refs-outside-refsheads)).
+A data repo can relax this ([5](#5-unauthenticated-commits)).
 
 ### 3.4 List refs
 
@@ -237,22 +234,6 @@ data repo:
 - The repo's *current position* is the last move of the last target, which is also where that
   pointer's own git ref is (§6). No other git ref has to show it.
 
-### 3.8 Refs outside refs/heads
-
-A list ref may also sign a ref outside `refs/heads/`, such as a container commit that keeps
-reachable the objects some files of the data repo name only by hash. Git doesn't follow a hash
-written in a file, so a commit can be signed while those objects are missing. A reader that
-fetches the container's signed position gets every object it reaches.
-
-- Such a ref only moves forward: each added entry has the previous entry as an ancestor, through
-  any parents, not only first parents (`ref.follows`).
-- It need not list every commit, and its first entry may have history that no entry lists. It
-  only keeps objects reachable: its newest commit is what readers fetch. The unauthenticated
-  commits setting ([5](#5-unauthenticated-commits)) doesn't apply to it.
-- A ref under `refs/heads/` can't start from one of its entries: they don't count as entries of
-  another ref in [5](#5-unauthenticated-commits). Forks, pointers and current pointers only name
-  refs under `refs/heads/`.
-
 ## 4 Roles
 
 Delegated roles own ref files through path patterns. A `*` matches exactly one path segment, so a
@@ -293,19 +274,15 @@ signed position, and only compare each git ref with it to report one that doesn'
 A git ref that isn't at its signed position is:
 
 - *behind* when it is at an earlier entry of the ref, or for a pointer, earlier on its line;
-- *ahead* when it isn't behind and is at a descendant of the signed position. Under `refs/heads/`
-  that is a first-parent descendant; outside it, a descendant through any parents;
+- *ahead* when it isn't behind and is at a first-parent descendant of the signed position;
 - *off* otherwise, including when it is missing.
 
 | Ref | Signed position | Warning | Error |
 | --- | --- | --- | --- |
 | Branch or list ref | its last entry | behind | ahead or off. Ahead is a warning while unauthenticated commits are allowed |
-| Ref outside `refs/heads/` | its last entry | behind or ahead | off |
 | Pointer | its last move | behind | ahead or off |
 
 Git refs are checked once, against the last auth commit validated.
-A ref outside `refs/heads/` is often pushed before the auth commit that signs its new position
-lands, so ahead is only a warning for it.
 
 ## 7 Migration from the legacy layout
 
@@ -361,9 +338,8 @@ The migration commit:
   directory can't share a path;
 - changes delegated paths from `<namespace>/<repo>` to patterns under `<namespace>/<repo>/refs/`;
 - adds `taf-spec-version` to `protected/info.json` ([2](#2-spec-version));
-- may add list refs outside `refs/heads/` ([3.8](#38-refs-outside-refsheads)), each with the ref's
-  current commit as its only entry. They aren't part of the conversion, and `spec.migration`
-  ignores them.
+- may add ref files for refs outside `refs/heads/`, which legacy target files can't name. They
+  aren't part of the conversion, and `spec.migration` ignores them.
 
 Other target files are unchanged. A branch that was renamed needs its new git ref in the data repo,
 at the same commit as the old one, before the migration commit is published.
@@ -398,7 +374,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 | `ref.owner` | A ref file is signed by the top-level `targets` role ([4](#4-roles)) | warning |
 | `ref.append-only` | An entry, a move or a header field changed or was removed, or a ref file's kind changed | error |
 | `ref.no-disappear` | A ref file is removed, or a data repo has no git ref for a ref file of the last auth commit | error |
-| `ref.follows` | An added entry's first parent isn't the previous entry, or a ref's first entry without a `fork` has a first parent that isn't an entry of another ref of the data repo. While unauthenticated commits are allowed at that auth commit, the previous entry only has to be a first-parent ancestor, and a first entry may have parents. Also fails when `allow-unauthenticated-commits` goes from false to true ([5](#5-unauthenticated-commits)). Outside `refs/heads/`, an added entry only needs the previous one as an ancestor ([3.8](#38-refs-outside-refsheads)) | error |
+| `ref.follows` | An added entry's first parent isn't the previous entry, or a ref's first entry without a `fork` has a first parent that isn't an entry of another ref of the data repo. While unauthenticated commits are allowed at that auth commit, the previous entry only has to be a first-parent ancestor, and a first entry may have parents. Also fails when `allow-unauthenticated-commits` goes from false to true ([5](#5-unauthenticated-commits)) | error |
 | `ref.fork-listed` | `fork.commit-from` isn't an entry of `fork.from`, or isn't the first parent of the branch's first entry ([3.5](#35-branch-refs)) | error |
 | `ref.fork-tip` | `fork.parent-tip` isn't the last entry of `fork.from` at the auth commit that adds the branch | error |
 | `ref.dates` | A `publish-date` is before an earlier entry's `publish-date` in the same ref. Entries without one are skipped | error |
@@ -418,7 +394,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 
 | Id | Fails when | Level |
 | --- | --- | --- |
-| `gitref.branch` | A branch or list ref's git ref is ahead of or off its signed position. Behind is a warning, and so is ahead while unauthenticated commits are allowed or for a ref outside `refs/heads/` ([6](#6-git-refs)) | error |
+| `gitref.branch` | A branch or list ref's git ref is ahead of or off its signed position. Behind is a warning, and so is ahead while unauthenticated commits are allowed ([6](#6-git-refs)) | error |
 | `gitref.pointer` | A pointer's git ref isn't at its last move. Behind is a warning | error |
 
 ## 9 Security considerations

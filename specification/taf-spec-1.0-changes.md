@@ -167,19 +167,14 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 - **Legacy:** only the branch a target file names is authenticated. Other refs of a data repo are
   neither signed nor checked.
-- **1.0:** a list ref may sign a ref outside `refs/heads/` (spec
-  [3.8](taf-spec-1.0.md#38-refs-outside-refsheads)), such as a container that keeps objects
-  reachable. Each added entry must descend from the previous one through any parents
-  (`ref.follows`). Its git ref ahead of the last entry is a warning, since such a ref is often
-  pushed before the auth commit that signs it lands (`gitref.branch`).
-- **Effect:** stronger availability for objects that signed commits name only inside file
-  contents. Their integrity already follows from the signed commit, since the hash is in it, but a
-  mirror could serve the commit without them. A reader that fetches the signed position of the
-  container gets every one, or the fetch fails.
-- **Still unsigned:** refs no ref file names, such as other refs a tool keeps locally or per
-  remote, and commits of a signed ref outside `refs/heads/` that no entry lists.
-- **Implementations must:** fetch such a ref at its signed position, and not count its entries as
-  entries of another ref when checking where a ref under `refs/heads/` starts.
+- **1.0:** a ref file may also sign a ref outside `refs/heads/`, under the same rules as any other
+  ref (spec [3.1](taf-spec-1.0.md#31-paths)).
+- **Effect:** stronger availability for objects that signed commits need but don't reach, such as
+  trees that files name only by hash. Their integrity already follows from the signed commit, since
+  the hash is in it, but a mirror could serve the commit without them. A reader that fetches the
+  signed position of a ref that reaches them gets every one, or the fetch fails.
+- **Still unsigned:** refs no ref file names, such as other refs a tool keeps locally or per remote.
+- **Implementations must:** fetch every signed ref at its signed position, not only branches.
 
 ## 3 Moving an existing repository
 
