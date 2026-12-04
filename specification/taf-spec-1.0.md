@@ -302,9 +302,7 @@ of every auth commit from the first to the migration commit's parent, in first-p
 
 1. For each data repo and each auth commit, read the legacy target file
    `targets/<namespace>/<repo>`. It holds a `commit`, usually a `branch`, and other fields. A file
-   without a `branch` names the repo's default branch, as in the legacy updater. That is the repo's
-   `branch` in `repositories.json` at that auth commit or, without one, the auth repo's default
-   branch.
+   without a `branch` names the auth repo's default branch, as in the legacy updater.
 2. If the commit is already the last entry of that branch, nothing is added. Otherwise, append an
    entry for the commit to that branch, with every field except `branch` and `commit`. Converted
    entries have no `publish-date` unless the legacy file had one.
