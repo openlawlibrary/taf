@@ -244,6 +244,19 @@ def test_branch_exists(repository: GitRepository):
     assert repository.branch_exists(branch1)
 
 
+def test_branch_exists_remote_does_not_match_ref_suffix(
+    origin_repo: GitRepository, clone_repository: GitRepository
+):
+    # git matches a bare ls-remote pattern against the end of each ref,
+    # so refs/heads/merged/branch1 must not be reported as branch1
+    clone_repository.clone_from_disk(origin_repo.path, keep_remote=True)
+    branch_name = "merged/branch1"
+    clone_repository.create_branch(branch_name)
+    clone_repository.push(branch=branch_name, set_upstream=True)
+    assert clone_repository.branch_exists(branch_name)
+    assert not clone_repository.branch_exists("branch1")
+
+
 def test_branch_off_commit(repository: GitRepository):
     commit1 = repository.commit_empty("commit 1")
     commit2 = repository.commit_empty("commit 2")
