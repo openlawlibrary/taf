@@ -268,14 +268,20 @@ in `repositories.json`, and is false when absent.
 
 ## 6 Git refs
 
-A data repo's git refs aren't signed: whoever serves the data repo can set them. Readers use the
-signed position, and only compare each git ref with it to report one that doesn't match.
+A data repo's git refs aren't signed, so whoever serves the data repo can point them at any commit.
+Readers therefore use the signed position of each ref. They compare each git ref with the signed
+position only to report one that doesn't match.
 
-A git ref that isn't at its signed position is:
+A git ref that isn't at its signed position is in one of three states:
 
-- *behind* when it is at an earlier entry of the ref, or for a pointer, earlier on its line;
-- *ahead* when it isn't behind and is at a first-parent descendant of the signed position;
-- *off* otherwise, including when it is missing.
+- *Behind*: it is at an earlier entry of the ref. For a pointer, it is at an earlier commit on the
+  pointer's line.
+- *Ahead*: it isn't behind, and it is at a first-parent descendant of the signed position.
+- *Off*: it is anywhere else. A missing git ref is off.
+
+For example, take a ref whose entries are `e1`, `e2` and `e3`, so `e3` is its signed position. Its
+git ref is behind if it is at `e2`. It is ahead if it is at a commit made on top of `e3`. It is off
+if it is at a commit made on top of `e2` other than `e3`.
 
 | Ref | Signed position | Warning | Error |
 | --- | --- | --- | --- |
