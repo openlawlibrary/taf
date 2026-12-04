@@ -301,7 +301,10 @@ The migration commit's ref files are the conversion of the legacy history: the l
 of every auth commit from the first to the migration commit's parent, in first-parent order.
 
 1. For each data repo and each auth commit, read the legacy target file
-   `targets/<namespace>/<repo>`: a `branch`, a `commit` and other fields.
+   `targets/<namespace>/<repo>`. It holds a `commit`, usually a `branch`, and other fields. A file
+   without a `branch` names the repo's default branch, as in the legacy updater. That is the repo's
+   `branch` in `repositories.json` at that auth commit or, without one, the auth repo's default
+   branch.
 2. If the commit is already the last entry of that branch, nothing is added. Otherwise, append an
    entry for the commit to that branch, with every field except `branch` and `commit`. Converted
    entries have no `publish-date` unless the legacy file had one.
@@ -312,10 +315,17 @@ of every auth commit from the first to the migration commit's parent, in first-p
 5. In a repo with pointers, `current.json` targets them in the order their branches first appeared,
    each from its first move.
 
+### 7.2 Renames
+
+The migration MAY move a branch's commits to a new name and keep the old name for a pointer to
+them. The pointer is the record of the rename: a branch is renamed when the migration commit has a
+pointer of its name, and its new name is the ref that pointer first targets. So any reader can repeat
+the conversion from the migration commit alone.
+
 ### 7.3 Moves of converted pointers
 
-The legacy layout signs no time at which a commit became current, so the migration chooses how
-converted pointers' moves are dated:
+Legacy target files may carry dates, but none of them is defined as the time a commit became
+current. The migration therefore chooses how converted pointers' moves are dated:
 
 - **From a date field.** The migration names a field of the legacy entries that holds a date,
   `YYYY-MM-DD`, such as the day the commit was built. Each run of consecutive entries of a branch
@@ -328,13 +338,6 @@ Either way a pointer's last move is its branch's last entry, which is where the 
 A reader can't tell which way was used, so `spec.migration` checks moves by their shape, not their
 dates: every move is on the pointer's line, moves go forward, the last move is the branch's last
 entry, and `moved-at` never goes down and isn't after the reference time.
-
-### 7.2 Renames
-
-The migration MAY move a branch's commits to a new name and keep the old name for a pointer to
-them. The pointer is the record of the rename: a branch is renamed when the migration commit has a
-pointer of its name, and its new name is the ref that pointer first targets. So any reader can repeat
-the conversion from the migration commit alone.
 
 ### 7.4 The migration commit
 
