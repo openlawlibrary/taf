@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- Draft of the taf 1.0 specification ([840])
 - ECDSA, Ed25519 and ML-DSA keys, not only RSA (ML-DSA needs taf 0.43.0 or newer to validate). YubiKeys can hold ECDSA (P-256, P-384) and Ed25519 keys ([839])
 - `--slot` for `taf yubikey export-pub-key` and `taf yubikey export-certificate` ([839])
 - `--serial` for `taf yubikey setup-signing-key` and `taf yubikey setup-test-key` ([839])
-- Draft of the taf 1.0 specification ([840])
 
 ### Changed
 
