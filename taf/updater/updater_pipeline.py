@@ -2,6 +2,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from enum import Enum
 import functools
+import json
 from pathlib import Path
 import re
 import shutil
@@ -2756,6 +2757,8 @@ def _update_tuf_current_revision(git_fetcher, updater, auth_repo_name):
                 target_filepath, raw=True, max_length=targetinfo.length
             )
             targetinfo.verify_length_and_hashes(target_data)
+            if f"targets/{target_filepath}" == INFO_JSON_PATH:
+                _refuse_declared_spec_version(target_data)
 
             taf_logger.debug(
                 f"{auth_repo_name}: Successfully validated target file {target_filepath} at {current_commit}"
@@ -2778,6 +2781,23 @@ def _update_tuf_current_revision(git_fetcher, updater, auth_repo_name):
             )
         taf_logger.warning(
             f"{auth_repo_name}: Metadata at revision {current_commit} expired: {e}"
+        )
+
+
+def _refuse_declared_spec_version(info_json: bytes) -> None:
+    """
+    Raise if info.json declares a taf spec version. This updater reads only the
+    layout that predates spec versions, so a declared version means target data
+    it would not find and so not authenticate.
+    """
+    try:
+        info = json.loads(info_json)
+    except ValueError:
+        return
+    if isinstance(info, dict) and "taf-spec-version" in info:
+        raise UpdateFailedError(
+            f"the repository declares taf spec version {info['taf-spec-version']}, "
+            "which this version of taf can't validate. Upgrade taf to update it"
         )
 
 
