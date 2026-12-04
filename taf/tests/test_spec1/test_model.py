@@ -266,6 +266,22 @@ def test_parse_repo_ref_files_moves_of_an_invalid_pointer():
     assert [(f.check, f.ref) for f in findings] == [("ref.schema", "refs/heads/p.json")]
 
 
+def test_parse_repo_ref_files_ref_under_another_ref():
+    files = {
+        ref_file_path(REPO, "builds"): _bytes([{"commit": A}]),
+        ref_file_path(REPO, "builds/1"): _bytes([{"commit": A}]),
+        ref_file_path(REPO, "builds/1/x"): _bytes(POINTER),
+        moves_file_path(REPO, "builds/1/x"): _bytes(MOVES),
+    }
+    repo_refs, findings = parse_repo_ref_files(REPO, files)
+    assert set(repo_refs.refs) == {"builds"}
+    assert repo_refs.moves == {}
+    assert [(f.check, f.ref) for f in findings] == [
+        ("ref.schema", "refs/heads/builds/1.json"),
+        ("ref.schema", "refs/heads/builds/1/x.json"),
+    ]
+
+
 def test_parse_info():
     data = {"namespace": "ns", "name": "auth", "taf-spec-version": "1.0"}
     assert parse_info(_bytes(data)) == (Info(SpecVersion(1, 0)), [])
