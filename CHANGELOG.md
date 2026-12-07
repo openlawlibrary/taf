@@ -26,8 +26,11 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- Set the remote-tracking ref and upstream of target branches added by an update, and stop `synced_with_remote` from comparing them with the default branch ([855])
+- Match exact ref in `get_last_remote_commit` ([855])
 - Match exact ref in `branch_exists` remote lookup ([851])
 
+[855]: https://github.com/openlawlibrary/taf/pull/855
 [851]: https://github.com/openlawlibrary/taf/pull/851
 
 
