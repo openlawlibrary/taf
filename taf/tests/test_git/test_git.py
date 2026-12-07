@@ -525,6 +525,15 @@ def test_synced_with_remote_for_specific_branch(cloned_repository: GitRepository
     assert not cloned_repository.synced_with_remote(branch="feature")
 
 
+def test_synced_with_remote_when_origin_ref_of_branch_is_missing(
+    cloned_repository: GitRepository,
+):
+    push_new_branch(cloned_repository, "feature", with_commit=True)
+    cloned_repository.delete_remote_tracking_branch("origin/feature")
+
+    assert cloned_repository.synced_with_remote("feature", add_tracking_branch=True)
+
+
 def test_synced_with_remote_raises_when_there_is_no_remote(
     repository: GitRepository,
 ):
@@ -579,6 +588,17 @@ def test_get_last_remote_commit(
         clone_repository.get_remote_url()
     )
     assert last_remote_on_origin == top_commit
+
+
+def test_get_last_remote_commit_when_another_branch_name_ends_with_branch(
+    cloned_repository: GitRepository,
+):
+    branch = cloned_repository.get_current_branch()
+    push_new_branch(cloned_repository, f"archive/{branch}", with_commit=True)
+
+    assert cloned_repository.get_last_remote_commit(
+        branch=branch
+    ) == cloned_repository.top_commit_of_branch(branch)
 
 
 def test_reset_to_commit_when_reset_remote_tracking(
