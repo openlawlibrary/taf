@@ -40,6 +40,15 @@ def catch_cli_exception(
     @wraps(func)
     def wrapper(*args, **kwargs):
         successful = False
+        # changes that were there before the command started are left as they are
+        restore_on_error = False
+        if not skip_cleanup and "path" in kwargs:
+            repo = GitRepository(path=kwargs["path"])
+            restore_on_error = (
+                repo.is_git_repository
+                and not repo.is_bare_repository
+                and not repo.something_to_commit()
+            )
         try:
             result = func(*args, **kwargs)
             successful = True
@@ -54,12 +63,9 @@ def catch_cli_exception(
             else:
                 raise e
         finally:
-            if not skip_cleanup and not successful and "path" in kwargs:
-                path = kwargs["path"]
-                repo = GitRepository(path=path)
-                if repo.is_git_repository and not repo.is_bare_repository:
-                    repo.restore(["metadata"])
-                    # repo.clean_and_reset()
+            if restore_on_error and not successful:
+                repo.restore(["metadata"])
+                # repo.clean_and_reset()
 
     return wrapper
 
@@ -136,12 +142,6 @@ def common_repo_edit_options(func):
         is_flag=True,
         default=False,
         help="Indicates that the changes should not be committed automatically",
-    )(func)
-    func = click.option(
-        "--prompt-for-keys",
-        is_flag=True,
-        default=False,
-        help="Whether to ask the user to enter their key if not located inside the keystore directory",
     )(func)
     func = click.option(
         "--keys-description",
