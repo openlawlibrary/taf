@@ -47,6 +47,21 @@ and this project adheres to [Semantic Versioning][semver].
 [838]: https://github.com/openlawlibrary/taf/pull/838
 
 
+## [0.42.4]
+
+### Added
+
+### Changed
+
+### Removed
+
+### Fixed
+
+- Match exact ref in `branch_exists` remote lookup ([851])
+
+[851]: https://github.com/openlawlibrary/taf/pull/851
+
+
 ## [0.42.3]
 
 ### Added
@@ -2132,7 +2147,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 [keepachangelog]: https://keepachangelog.com/en/1.0.0/
 [semver]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.3...HEAD
+[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.4...HEAD
+[0.42.4]: https://github.com/openlawlibrary/taf/compare/v0.42.3...v0.42.4
 [0.42.3]: https://github.com/openlawlibrary/taf/compare/v0.42.2...v0.42.3
 [0.42.2]: https://github.com/openlawlibrary/taf/compare/v0.42.1...v0.42.2
 [0.42.1]: https://github.com/openlawlibrary/taf/compare/v0.42.0...v0.42.1
