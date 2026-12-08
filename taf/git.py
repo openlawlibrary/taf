@@ -2027,7 +2027,7 @@ class GitRepository:
 
     def reset_remote_tracking_branch(self, branch_name, remote="origin") -> None:
         """
-        Set top commit of <remote>/branch to the top comit of the local branch
+        Set top commit of <remote>/branch to the top commit of the local branch
         """
         commit = self.top_commit_of_branch(branch_name)
         self._git(f"update-ref refs/remotes/{remote}/{branch_name} {commit}")

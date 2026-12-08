@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
-- Set the remote-tracking ref and upstream of target branches added by an update, and stop `synced_with_remote` from comparing them with the default branch ([855])
+- Target branches added by an update are no longer reported as out of sync with the remote ([855])
 - Match exact ref in `get_last_remote_commit` ([855])
 - Match exact ref in `branch_exists` remote lookup ([851])
 - Merge auth commits when updating with `no_targets` ([842])
