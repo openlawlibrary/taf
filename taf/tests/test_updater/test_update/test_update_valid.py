@@ -384,6 +384,15 @@ def test_update_valid_when_multiple_target_branches(origin_auth_repo, client_dir
         client_dir,
     )
 
+    client_target_repos = load_target_repositories(
+        origin_auth_repo, library_dir=client_dir
+    )
+    for client_repo in client_target_repos.values():
+        assert client_repo.top_commit_of_branch(
+            "origin/branch1"
+        ) == client_repo.top_commit_of_branch("branch1")
+        assert client_repo.get_tracking_branch("branch1") == "origin/branch1"
+
 
 @pytest.mark.parametrize(
     "origin_auth_repo",
