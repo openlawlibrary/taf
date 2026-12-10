@@ -534,6 +534,15 @@ def test_synced_with_remote_when_origin_ref_of_branch_is_missing(
     assert cloned_repository.synced_with_remote("feature", add_tracking_branch=True)
 
 
+def test_synced_with_remote_when_branch_is_only_on_remote(
+    cloned_repository: GitRepository,
+):
+    push_new_branch(cloned_repository, "feature", with_commit=True)
+    cloned_repository.delete_local_branch("feature")
+
+    assert not cloned_repository.synced_with_remote("feature", add_tracking_branch=True)
+
+
 def test_synced_with_remote_raises_when_there_is_no_remote(
     repository: GitRepository,
 ):
