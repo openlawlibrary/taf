@@ -1442,7 +1442,7 @@ class GitRepository:
 
         has_remote = self.remote_exists(remote)
         for branch in branches:
-            if repo.branches.local.get(branch) is None:
+            if not self.branch_exists(branch, include_remotes=False):
                 self.create_local_branch_from_remote_tracking(branch, temp_remote_name)
                 if has_remote:
                     # give it <remote>/<branch> and an upstream, like a fresh clone has
@@ -1637,6 +1637,14 @@ class GitRepository:
                 return remote_tracking
         return None
 
+    def remote_tracking_branch_exists(
+        self, branch_name: str, remote: Optional[str] = "origin"
+    ) -> bool:
+        """Checks if <remote>/<branch_name> exists in this repository."""
+        return (
+            self.pygit_repo.branches.remote.get(f"{remote}/{branch_name}") is not None
+        )
+
     def set_tracking_branch(
         self,
         branch: str,
@@ -1647,9 +1655,15 @@ class GitRepository:
         Set the tracking branch for the specified branch.
         If the branch does not exist, it will be created.
         If the remote is not specified, it will default to 'origin'.
+        Returns None, without trying to set it, if the local branch or
+        <remote>/<branch> is missing.
         """
         if not self.branch_exists(branch):
             self.create_branch(branch)
+        if not self.branch_exists(
+            branch, include_remotes=False
+        ) or not self.remote_tracking_branch_exists(branch, remote):
+            return None
         tracking_branch = f"{remote}/{branch}"
         try:
             self._git(f"branch --set-upstream-to={tracking_branch} {branch}")
