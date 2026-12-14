@@ -74,7 +74,8 @@ targets/<namespace>/<repo>/refs/<category>/<name>.json
 
 - The path maps to exactly one git ref: `targets/example/site/refs/heads/builds/1.json` is the
   ref `refs/heads/builds/1` of the data repo `example/site`. `<category>` is one segment, usually
-  `heads`. `<name>` may have several segments. Each segment starts with a letter, a digit or `_`,
+  `heads`, and never `remotes`, since remote-tracking refs belong to each clone, not to the data
+  repo. `<name>` may have several segments. Each segment starts with a letter, a digit or `_`,
   holds only letters, digits, `.`, `_` and `-`, and doesn't end in `.lock`. The name has no `..`
   and doesn't end in `.`, as git requires.
 - A ref outside `refs/heads/` follows the same rules as any other ref. A data repo may sign one to
