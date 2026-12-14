@@ -353,10 +353,15 @@ at the same commit as the old one, before the migration commit is published.
 
 ## 8 Validation
 
-A reader validates auth commits in first-parent order. At each one it runs TUF, then the checks
-below against the previous auth commit. Auth commits before the migration commit are validated with
-TUF only; at the migration commit, `spec.migration` compares the result with the conversion of
-everything before it.
+A reader validates auth commits in first-parent order. Auth commits before the migration commit
+are validated as the [TAF specification](taf-spec.md) describes: with TUF, and with the legacy rules
+for target files. From the migration commit on, a reader runs TUF at each auth commit, then the
+checks below against the previous auth commit.
+
+The migration commit has no previous 1.0 auth commit. There, `spec.migration` compares its ref files
+with the conversion of the legacy history, and the other checks treat every converted entry as
+added by the migration commit. `ref.follows` checks each converted entry with the setting of the
+auth commit that listed it ([5](#5-unauthenticated-commits)).
 
 A reader MUST NOT accept an auth commit with an error. It MAY accept the auth commits before it.
 A warning doesn't stop validation, and a reader MUST report it.

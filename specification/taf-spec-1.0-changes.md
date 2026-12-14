@@ -117,9 +117,10 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 - **1.0:** an existing repository moves to 1.0 in one auth commit. Its ref files must equal the
   conversion of the legacy target files of every earlier auth commit (`spec.migration`, spec
   [7](taf-spec-1.0.md#7-migration-from-the-legacy-layout)). Auth commits before it are validated
-  with TUF only.
-- **Effect:** this is what lets a new reader trust the converted history without replaying legacy
-  rules. Without it, a migration could add entries the legacy history never signed.
+  with the legacy rules, as today. At the migration commit, the 1.0 checks also run on the converted
+  entries (spec [8](taf-spec-1.0.md#8-validation)).
+- **Effect:** the ref files a reader uses from then on say exactly what the legacy files said.
+  Without it, a migration could add entries the legacy history never signed.
 - **Implementations must:** run the conversion from the signed legacy files themselves, with the
   renames the migration commit's pointers show, and compare ref file by ref file.
 
@@ -209,10 +210,10 @@ version and role versions never go down.
 
 ## 5 Questions for review
 
-1. **Pre-migration history.** At the migration commit, is `ref.follows` run over every converted
-   entry, with the unauthenticated-commits setting of the auth commit that listed it? If not, a new
-   reader relies on `spec.migration` alone and never checks that converted entries follow each
-   other.
+1. **Pre-migration history.** Decided: auth commits before the migration commit are validated with
+   the legacy rules, and at the migration commit `ref.follows` runs over every converted entry, with
+   the unauthenticated-commits setting of the auth commit that listed it (spec
+   [8](taf-spec-1.0.md#8-validation)).
 2. **Pointer key compromise.** Is it acceptable that readers don't re-derive pointers
    ([2.4](#24-pointers-and-moves)), given that the pointer key is likely kept online?
 3. **Strict expiry.** Is treating expiry as an error in every reader the right default, given the
