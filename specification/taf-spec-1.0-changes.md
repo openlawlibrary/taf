@@ -17,7 +17,7 @@ implemented by taf's updater before version 1.0.
 | --- | --- | --- |
 | [2.1](#21-one-append-only-file-per-ref) | One append-only file per ref, instead of one overwritten file per repo | Stronger |
 | [2.2](#22-several-commits-per-auth-commit) | An auth commit may list several new commits of a ref | Neutral |
-| [2.3](#23-where-a-ref-starts) | A ref may start from a fork instead of a root commit | Neutral |
+| [2.3](#23-where-a-ref-starts) | A ref may start from a commit of another ref | Looser |
 | [2.4](#24-pointers-and-moves) | Pointers and signed moves are new signed objects | New surface |
 | [2.5](#25-expired-metadata) | Expired metadata is always an error | Stronger |
 | [2.6](#26-spec-version) | The spec version is declared and never goes down | Stronger, with a transition gap |
@@ -58,16 +58,17 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 ### 2.3 Where a ref starts
 
-- **Legacy:** when a target file switches to another branch, the updater expects the listed commit
-  to be the branch's first new commit: its root, or the first commit after the signed commit it was
-  made from. Every state of the branch was signed.
+- **Legacy:** the updater validates a branch it hasn't seen from the branch's root commit. When a
+  target file switches to a new branch made from the signed tip of the old one, cloning fails: the
+  new branch's earlier commits were signed for the old branch, not for this one.
 - **1.0:** a branch ref may start from a commit of another ref. A `fork` header records the ref
   and commit it started from (`ref.fork-listed`, `ref.fork-tip`), and that commit is an entry of the
   other ref. In a repo that doesn't allow unauthenticated commits, a ref without a fork, and every
   list ref, starts at a root commit or at a commit whose first parent another ref lists
-  (`ref.follows`). Legacy accepts the same: a switch to a new branch made from the signed tip.
-- **Effect:** neutral. In a repo that doesn't allow unauthenticated commits, every commit of every
-  ref is listed by some auth commit. In a repo that allows them, a ref's first entry may have
+  (`ref.follows`).
+- **Effect:** looser. 1.0 accepts a branch made from a listed commit of another branch, which legacy
+  rejects when cloning. In a repo that doesn't allow unauthenticated commits, every commit of every
+  ref is still listed by some auth commit: the earlier commits are entries of the other ref. In a repo that allows them, a ref's first entry may have
   unlisted parents, like the gaps the setting already allows between entries ([2.8](#28-unauthenticated-commits)).
 - **Implementations must:** never present a commit as authenticated because it is an ancestor of
   an entry.
