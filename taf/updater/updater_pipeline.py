@@ -120,8 +120,8 @@ class UpdateState:
     errors: Optional[List[Exception]] = field(default=None)
     warnings: Optional[List[Exception]] = field(default=None)
     targets_data: Dict[str, Any] = field(factory=dict)
-    last_validated_commit: Commitish = field(factory=str)
-    last_validated_data: str = field(factory=dict)
+    last_validated_commit: Optional[Commitish] = field(default=None)
+    last_validated_data: Dict[str, Any] = field(factory=dict)
     temp_target_repositories: Dict[str, "GitRepository"] = field(factory=dict)
     users_target_repositories: Dict[str, "GitRepository"] = field(factory=dict)
     repos_on_disk: Dict[str, GitRepository] = field(factory=dict)
@@ -162,7 +162,7 @@ class AuthCommitsData:
     # Note: it could be the same as the before_pull if no new commits were fetched
     after_pull: Optional[str] = field(default=None)
     # List of commit hashes for all commits that are newer than the last validated commit after update
-    new: Optional[List[str]] = field(default=list)
+    new: List[str] = field(factory=list)
 
 
 @attrs
