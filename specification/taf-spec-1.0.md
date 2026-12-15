@@ -6,16 +6,16 @@ Version 1.0 changes how an authentication repository records the commits of its 
 repositories. Everything else in the [TAF specification](taf-spec.md) still applies: TUF metadata,
 `repositories.json`, `mirrors.json`, `dependencies.json`, `protected/info.json` and scripts.
 The earlier layout, one target file per repository that names a branch and a commit, is called the
-*legacy layout* in this document.
+*pre-1.0 layout* in this document.
 
-In the legacy layout each update overwrites that file, so a branch's history only exists across auth
+In the pre-1.0 layout each update overwrites that file, so a branch's history only exists across auth
 commits, and readers only check the branch the file names. Version 1.0 gives every authenticated ref
 its own file that only grows, so every signed commit of every ref stays on record and is checked.
 It adds pointers, such as a release that moves from build to build, whose moves are signed with a
 time, so a reader can tell which commit was current at a given time. And it names each check a
 reader runs, so that implementations and tests share ids.
 
-What changed from the legacy layout, and why, is in
+What changed from the pre-1.0 layout, and why, is in
 [changes and security considerations](taf-spec-1.0-changes.md).
 
 The key words MUST, MUST NOT, SHOULD and MAY are to be read as described in RFC 2119.
@@ -54,13 +54,13 @@ Checks are named by an id, such as `ref.schema`, listed in [8](#8-validation).
 ```
 
 - The value is a string `MAJOR.MINOR`. An auth commit whose `info.json` has no `taf-spec-version`
-  uses the legacy layout.
+  uses the pre-1.0 layout.
 - A reader MUST refuse an auth commit that declares a major version it does not implement.
 - The version MUST NOT go down from one auth commit to the next.
-- A reader that implements only the legacy layout MUST refuse any auth commit that declares a
-  version. Without that, it would find no legacy target files, authenticate no data repo, and
+- A reader that implements only the pre-1.0 layout MUST refuse any auth commit that declares a
+  version. Without that, it would find no pre-1.0 target files, authenticate no data repo, and
   report success.
-- The auth commit that first declares 1.0 is the *migration commit* ([section 7](#7-migration-from-the-legacy-layout)).
+- The auth commit that first declares 1.0 is the *migration commit* ([section 7](#7-migration-from-the-pre-10-layout)).
 
 ## 3 Ref files
 
@@ -259,8 +259,8 @@ of [3.3](#33-entries). The setting is `allow-unauthenticated-commits` in the rep
 in `repositories.json`, and is false when absent.
 
 - It is read at each auth commit, from `repositories.json` at that commit. For auth commits before
-  the migration commit, it is read as in the legacy layout: from the `custom` object of the repo's
-  legacy target file when it sets the value, and otherwise from `repositories.json`.
+  the migration commit, it is read as in the pre-1.0 layout: from the `custom` object of the repo's
+  pre-1.0 target file when it sets the value, and otherwise from `repositories.json`.
 - While it is true, an entry only has to be a first-parent descendant of the previous entry, a
   first entry may have parents that no entry lists (`ref.follows`), and a git ref ahead of its
   signed position is a warning (`gitref.branch`).
@@ -291,24 +291,24 @@ if it is at a commit made on top of `e2` other than `e3`.
 
 Git refs are checked once, against the last auth commit validated.
 
-## 7 Migration from the legacy layout
+## 7 Migration from the pre-1.0 layout
 
 An auth repo moves to 1.0 in one auth commit, the migration commit. Nothing in a data repo's
 history changes.
 
 ### 7.1 Conversion
 
-The migration commit's ref files are the conversion of the legacy history: the legacy target files
+The migration commit's ref files are the conversion of the pre-1.0 history: the pre-1.0 target files
 of every auth commit from the first to the migration commit's parent, in first-parent order.
 
-1. For each data repo and each auth commit, read the legacy target file
+1. For each data repo and each auth commit, read the pre-1.0 target file
    `targets/<namespace>/<repo>`. It holds a `commit`, usually a `branch`, and other fields. A file
    without a `branch` names the branch that the repo's target file names at the migration commit's
-   parent, or the auth repo's default branch if that file names none either, as in the legacy
-   updater.
+   parent, or the auth repo's default branch if that file names none either, as taf's updater does
+   before 1.0.
 2. If the commit is already the last entry of that branch, nothing is added. Otherwise, append an
    entry for the commit to that branch, with every field except `branch` and `commit`. Converted
-   entries have no `publish-date` unless the legacy file had one.
+   entries have no `publish-date` unless the pre-1.0 target file had one.
 3. Each renamed branch (7.2) becomes a branch ref under its new name, with no `fork`, and a pointer
    under its old name that targets it from its first entry. Every other branch becomes a list ref
    under its own name.
@@ -325,30 +325,30 @@ the conversion from the migration commit alone.
 
 ### 7.3 Moves of converted pointers
 
-Legacy target files may carry dates, but none of them is defined as the time a commit became
+Pre-1.0 target files may carry dates, but none of them is defined as the time a commit became
 current. The migration therefore chooses how converted pointers' moves are dated:
 
-- **From a date field.** The migration names a field of the legacy entries that holds a date,
+- **From a date field.** The migration names a field of the pre-1.0 target files that holds a date,
   `YYYY-MM-DD`, such as the day the commit was built. Each run of consecutive entries of a branch
   with the same date becomes one move, to the run's last commit, at `00:00:00Z` that day. Every
   entry of the branch has the field, and its dates never go down.
 - **At the migration.** With no field named, each pointer gets one move, to its branch's last
   entry, dated when the migration commit is made.
 
-Either way a pointer's last move is its branch's last entry, which is where the legacy branch was.
-A reader can't tell which way was used, so `spec.migration` checks moves by their shape, not their
-dates: every move is on the pointer's line, moves go forward, the last move is the branch's last
-entry, and `moved-at` never goes down and isn't after the reference time.
+Either way a pointer's last move is its branch's last entry, which is where the branch was before
+1.0. A reader can't tell which way was used, so `spec.migration` checks moves by their shape, not
+their dates: every move is on the pointer's line, moves go forward, the last move is the branch's
+last entry, and `moved-at` never goes down and isn't after the reference time.
 
 ### 7.4 The migration commit
 
 The migration commit:
 
-- adds the ref files of the conversion, and removes every legacy target file, since a file and a
+- adds the ref files of the conversion, and removes every pre-1.0 target file, since a file and a
   directory can't share a path;
 - changes delegated paths from `<namespace>/<repo>` to patterns under `<namespace>/<repo>/refs/`;
 - adds `taf-spec-version` to `protected/info.json` ([2](#2-spec-version));
-- may add ref files for refs outside `refs/heads/`, which legacy target files can't name. They
+- may add ref files for refs outside `refs/heads/`, which pre-1.0 target files can't name. They
   aren't part of the conversion, and `spec.migration` ignores them.
 
 Other target files are unchanged. A branch that was renamed needs its new git ref in the data repo,
@@ -357,12 +357,12 @@ at the same commit as the old one, before the migration commit is published.
 ## 8 Validation
 
 A reader validates auth commits in first-parent order. Auth commits before the migration commit
-are validated as the [TAF specification](taf-spec.md) describes: with TUF, and with the legacy rules
+are validated as the [TAF specification](taf-spec.md) describes: with TUF, and with the pre-1.0 rules
 for target files. From the migration commit on, a reader runs TUF at each auth commit, then the
 checks below against the previous auth commit.
 
 The migration commit has no previous 1.0 auth commit. There, `spec.migration` compares its ref files
-with the conversion of the legacy history, and the other checks treat every converted entry as
+with the conversion of the pre-1.0 history, and the other checks treat every converted entry as
 added by the migration commit. `ref.follows` checks each converted entry with the setting of the
 auth commit that listed it ([5](#5-unauthenticated-commits)).
 
@@ -376,7 +376,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 | Id | Fails when | Level |
 | --- | --- | --- |
 | `spec.version` | The declared major version is unknown, or the version goes down ([2](#2-spec-version)) | error |
-| `spec.migration` | The migration commit's ref files differ from the conversion of the legacy history before it, with the renames its pointers show. Moves files are checked by their shape ([7.3](#73-moves-of-converted-pointers)). Refs outside `refs/heads/` are ignored ([7.4](#74-the-migration-commit)) | error |
+| `spec.migration` | The migration commit's ref files differ from the conversion of the pre-1.0 history before it, with the renames its pointers show. Moves files are checked by their shape ([7.3](#73-moves-of-converted-pointers)). Refs outside `refs/heads/` are ignored ([7.4](#74-the-migration-commit)) | error |
 | `metadata.signed` | TUF rejects the auth commit | error |
 | `metadata.version` | A role's version goes down, or a role's metadata changes without a new version. Versions no longer have to go up by exactly one | error |
 | `metadata.expiry` | The timestamp metadata of the last auth commit has expired at the reference time. Readers MUST NOT turn this into a warning | error |
@@ -422,7 +422,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
   that signs pointers can switch `current.json` to a new pointer over any authenticated branch.
 - Expiry is the only defense against a mirror that keeps serving an old state, which is why
   `metadata.expiry` is never a warning.
-- Readers that implement only the legacy layout and predate [2](#2-spec-version) don't refuse a
+- Readers that implement only the pre-1.0 layout and predate [2](#2-spec-version) don't refuse a
   1.0 repository. Every reader of a repository has to be upgraded before its migration commit is
   published.
 

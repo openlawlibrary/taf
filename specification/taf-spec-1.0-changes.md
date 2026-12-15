@@ -3,13 +3,13 @@
 **Status:** draft, informative. It goes with the [1.0 specification](taf-spec-1.0.md), which is the
 normative text. Where the two differ, the specification wins.
 
-This document is for reviewers and implementers. For each change from the legacy layout it says
+This document is for reviewers and implementers. For each change from the pre-1.0 layout it says
 what taf did before, what version 1.0 does, what that protects against or weakens, and what an
 implementation must get right. It ends with the risks of moving existing repositories, the risks
 the design accepts, and questions for review.
 
-"Legacy" means the layout and behavior described in the [TAF specification](taf-spec.md) and
-implemented by taf's updater before version 1.0.
+"Before 1.0" means the layout and behavior described in the [TAF specification](taf-spec.md), as
+taf implements them before version 1.0.
 
 ## 1 Summary
 
@@ -21,7 +21,7 @@ implemented by taf's updater before version 1.0.
 | [2.4](#24-pointers-and-moves) | Pointers and signed moves are new signed objects | New surface |
 | [2.5](#25-expired-metadata) | Expired metadata is always an error | Stronger |
 | [2.6](#26-spec-version) | The spec version is declared and never goes down | Stronger, with a transition gap |
-| [2.7](#27-the-migration-commit) | The migration commit must equal the conversion of the legacy history | New trust bridge |
+| [2.7](#27-the-migration-commit) | The migration commit must equal the conversion of the pre-1.0 history | New trust bridge |
 | [2.8](#28-unauthenticated-commits) | Allowing unauthenticated commits is read per auth commit, and can only be turned off | Stronger |
 | [2.9](#29-git-refs) | Every authenticated git ref is compared with its signed position | Stronger |
 | [2.10](#210-landing-time) | A move isn't compared with when its commit landed | Known gap |
@@ -37,7 +37,7 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 ### 2.1 One append-only file per ref
 
-- **Legacy:** each data repo has one target file, `targets/<namespace>/<repo>`, naming one branch
+- **Before 1.0:** each data repo has one target file, `targets/<namespace>/<repo>`, naming one branch
   and one commit. Each update overwrites it. The record of earlier states is the auth repo's git
   history, and readers only check the branch the file names at each auth commit.
 - **1.0:** each authenticated ref has its own file, which lists every commit of that ref and only
@@ -50,7 +50,7 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 ### 2.2 Several commits per auth commit
 
-- **Legacy:** each auth commit moves a data repo at most one commit forward on its branch, unless
+- **Before 1.0:** each auth commit moves a data repo at most one commit forward on its branch, unless
   the repo allows unauthenticated commits.
 - **1.0:** one auth commit may add several entries to a ref (`ref.follows`).
 - **Effect:** neutral. Each added entry is a signed commit, and each must have the previous entry
@@ -58,7 +58,7 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 ### 2.3 Where a ref starts
 
-- **Legacy:** the updater validates a branch it hasn't seen from the branch's root commit. When a
+- **Before 1.0:** the updater validates a branch it hasn't seen from the branch's root commit. When a
   target file switches to a new branch made from the signed tip of the old one, cloning fails: the
   new branch's earlier commits were signed for the old branch, not for this one.
 - **1.0:** a branch ref may start from a commit of another ref. A `fork` header records the ref
@@ -66,16 +66,17 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
   other ref. In a repo that doesn't allow unauthenticated commits, a ref without a fork, and every
   list ref, starts at a root commit or at a commit whose first parent another ref lists
   (`ref.follows`).
-- **Effect:** looser. 1.0 accepts a branch made from a listed commit of another branch, which legacy
-  rejects when cloning. In a repo that doesn't allow unauthenticated commits, every commit of every
-  ref is still listed by some auth commit: the earlier commits are entries of the other ref. In a repo that allows them, a ref's first entry may have
-  unlisted parents, like the gaps the setting already allows between entries ([2.8](#28-unauthenticated-commits)).
+- **Effect:** looser. 1.0 accepts a branch made from a listed commit of another branch, which taf
+  before 1.0 rejects when cloning. In a repo that doesn't allow unauthenticated commits, every
+  commit of every ref is still listed by some auth commit: the earlier commits are entries of the
+  other ref. In a repo that allows them, a ref's first entry may have unlisted parents, like the
+  gaps the setting already allows between entries ([2.8](#28-unauthenticated-commits)).
 - **Implementations must:** never present a commit as authenticated because it is an ancestor of
   an entry.
 
 ### 2.4 Pointers and moves
 
-- **Legacy:** none. Which state is current is whatever the target file names.
+- **Before 1.0:** none. Which state is current is whatever the target file names.
 - **1.0:** a pointer follows a line of commits across branch refs, and its moves file records each
   move with a time (spec [3.6](taf-spec-1.0.md#36-pointers-and-moves)). `current.json` names the
   current pointer (spec [3.7](taf-spec-1.0.md#37-the-current-pointer)).
@@ -95,7 +96,7 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 ### 2.5 Expired metadata
 
-- **Legacy:** taf's updater logs expired metadata at the newest auth commit as a warning, unless
+- **Before 1.0:** taf's updater logs expired metadata at the newest auth commit as a warning, unless
   it runs in strict mode.
 - **1.0:** `metadata.expiry` is an error, and readers must not turn it into a warning.
 - **Effect:** stronger against freeze attacks, where a mirror keeps serving an old, validly signed
@@ -104,30 +105,30 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 ### 2.6 Spec version
 
-- **Legacy:** none.
+- **Before 1.0:** none.
 - **1.0:** `protected/info.json` declares `taf-spec-version`. It never goes down, and a reader
-  refuses a major version it doesn't know (`spec.version`). A reader that only knows the legacy
+  refuses a major version it doesn't know (`spec.version`). A reader that only knows the pre-1.0
   layout must refuse any declared version (spec [2](taf-spec-1.0.md#2-spec-version)).
-- **Effect:** closes downgrade from 1.0 to legacy rules.
+- **Effect:** closes downgrade from 1.0 to pre-1.0 rules.
 - **Gap:** readers released before this rule existed don't refuse. On a 1.0 repository they find no
-  legacy target files, authenticate no data repo, and report success. That can't be fixed in those
+  pre-1.0 target files, authenticate no data repo, and report success. That can't be fixed in those
   releases. See [3](#3-moving-an-existing-repository).
 
 ### 2.7 The migration commit
 
 - **1.0:** an existing repository moves to 1.0 in one auth commit. Its ref files must equal the
-  conversion of the legacy target files of every earlier auth commit (`spec.migration`, spec
-  [7](taf-spec-1.0.md#7-migration-from-the-legacy-layout)). Auth commits before it are validated
-  with the legacy rules, as today. At the migration commit, the 1.0 checks also run on the converted
+  conversion of the pre-1.0 target files of every earlier auth commit (`spec.migration`, spec
+  [7](taf-spec-1.0.md#7-migration-from-the-pre-10-layout)). Auth commits before it are validated
+  with the pre-1.0 rules, as today. At the migration commit, the 1.0 checks also run on the converted
   entries (spec [8](taf-spec-1.0.md#8-validation)).
-- **Effect:** the ref files a reader uses from then on say exactly what the legacy files said.
-  Without it, a migration could add entries the legacy history never signed.
-- **Implementations must:** run the conversion from the signed legacy files themselves, with the
-  renames the migration commit's pointers show, and compare ref file by ref file.
+- **Effect:** the ref files a reader uses from then on say exactly what the pre-1.0 target files
+  said. Without it, a migration could add entries the pre-1.0 history never signed.
+- **Implementations must:** run the conversion from the signed pre-1.0 target files themselves, with
+  the renames the migration commit's pointers show, and compare ref file by ref file.
 
 ### 2.8 Unauthenticated commits
 
-- **Legacy:** a repo may allow commits between the ones listed. The setting is read at each auth
+- **Before 1.0:** a repo may allow commits between the ones listed. The setting is read at each auth
   commit and can be turned on and off.
 - **1.0:** the same setting, read at each auth commit. From the migration commit on it can be
   turned off and never back on (`ref.follows`). Entries listed while it was on aren't checked again.
@@ -135,8 +136,8 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 ### 2.9 Git refs
 
-- **Legacy:** readers check the branch the target file names. Commits on it past the signed one are
-  an error only when the updater runs with `--upstream`; by default they are left unmerged.
+- **Before 1.0:** readers check the branch the target file names. Commits on it past the signed one
+  are an error only when the updater runs with `--upstream`; by default they are left unmerged.
 - **1.0:** the git ref of every ref file and every pointer is compared with its signed position
   (`gitref.branch`, `gitref.pointer`). Behind is a warning; ahead or off is an error.
 - **Effect:** stronger. Readers always use the signed position, and a tampered ref is reported
@@ -167,7 +168,7 @@ keys that are kept online. They can't forge signatures of keys they don't hold.
 
 ### 2.13 Refs outside refs/heads
 
-- **Legacy:** only the branch a target file names is authenticated. Other refs of a data repo are
+- **Before 1.0:** only the branch a target file names is authenticated. Other refs of a data repo are
   neither signed nor checked.
 - **1.0:** a ref file may also sign a ref outside `refs/heads/`, under the same rules as any other
   ref (spec [3.1](taf-spec-1.0.md#31-paths)).
@@ -193,7 +194,7 @@ The order is:
 4. Publish the migration commit.
 
 Readers should run with expired metadata treated as an error ([2.5](#25-expired-metadata)). An
-attacker who serves the last legacy auth commit indefinitely is otherwise only stopped by expiry.
+attacker who serves the last pre-1.0 auth commit indefinitely is otherwise only stopped by expiry.
 
 A migration can be undone until it is published. After that it only goes forward, since the spec
 version and role versions never go down.
@@ -203,16 +204,16 @@ version and role versions never go down.
 | Item | Status |
 | --- | --- |
 | A key that signs pointers can switch `current.json` to a new pointer over any authenticated branch ([2.4](#24-pointers-and-moves)) | Accepted. Readers check the invariants above; the policy for when a pointer is created or re-targeted is the writer's |
-| In a repo that allows unauthenticated commits, commits that no entry lists, including any before a ref's first entry, are unsigned ([2.3](#23-where-a-ref-starts), [2.8](#28-unauthenticated-commits)) | Accepted. It is what the setting allows, as in legacy |
+| In a repo that allows unauthenticated commits, commits that no entry lists, including any before a ref's first entry, are unsigned ([2.3](#23-where-a-ref-starts), [2.8](#28-unauthenticated-commits)) | Accepted. It is what the setting allows, as before 1.0 |
 | Landing time is unsigned ([2.10](#210-landing-time)) | Open. A signed landing time would let `moves.not-backdated` compare a move with when its commit landed |
-| Released legacy readers report success on 1.0 repositories ([2.6](#26-spec-version)) | Accepted. Mitigated by the order in [3](#3-moving-an-existing-repository) |
-| How the moves of converted pointers are dated | Decided: from a date field of the legacy entries, one move per day, or one move at the migration (spec [7.3](taf-spec-1.0.md#73-moves-of-converted-pointers)). Either way the dates are a signed claim, like any later move |
-| Git uses SHA-1 commit ids | Unchanged from legacy; see the TAF specification |
+| Released readers without 1.0 support report success on 1.0 repositories ([2.6](#26-spec-version)) | Accepted. Mitigated by the order in [3](#3-moving-an-existing-repository) |
+| How the moves of converted pointers are dated | Decided: from a date field of the pre-1.0 target files, one move per day, or one move at the migration (spec [7.3](taf-spec-1.0.md#73-moves-of-converted-pointers)). Either way the dates are a signed claim, like any later move |
+| Git uses SHA-1 commit ids | Unchanged from before 1.0; see the TAF specification |
 
 ## 5 Questions for review
 
 1. **Pre-migration history.** Decided: auth commits before the migration commit are validated with
-   the legacy rules, and at the migration commit `ref.follows` runs over every converted entry, with
+   the pre-1.0 rules, and at the migration commit `ref.follows` runs over every converted entry, with
    the unauthenticated-commits setting of the auth commit that listed it (spec
    [8](taf-spec-1.0.md#8-validation)).
 2. **Pointer key compromise.** Is it acceptable that readers don't re-derive pointers
