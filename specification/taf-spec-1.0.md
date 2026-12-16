@@ -8,12 +8,21 @@ repositories. Everything else in the [TAF specification](taf-spec.md) still appl
 The earlier layout, one target file per repository that names a branch and a commit, is called the
 *pre-1.0 layout* in this document.
 
-In the pre-1.0 layout each update overwrites that file, so a branch's history only exists across auth
-commits, and readers only check the branch the file names. Version 1.0 gives every authenticated ref
-its own file that only grows, so every signed commit of every ref stays on record and is checked.
-It adds pointers, such as a release that moves from build to build, whose moves are signed with a
-time, so a reader can tell which commit was current at a given time. And it names each check a
-reader runs, so that implementations and tests share ids.
+In the pre-1.0 layout, each data repo has one signed branch, and the commit its target file names
+is the newest, current and official version at the same time. Each update overwrites that file, so
+a branch's history only exists across auth commits, and readers only check the branch that the file
+names.
+
+Version 1.0 lets several branches of a data repo be signed at once. Then the newest, current and
+official versions are no longer the same commit, so something signed has to say which is which.
+Version 1.0 gives every authenticated ref its own file that only grows, so that every signed commit
+of every ref stays on record and is checked. It adds pointers, such as a release that moves from
+build to build. A pointer's moves are signed with a time, so a reader can tell which commit was
+current at a given time. And it names each check a reader runs, so that implementations and tests
+share ids.
+
+Version 1.0 doesn't change how auth commits are made. The auth repo keeps one default branch with a
+linear history, and readers validate its commits with TUF in order, as before 1.0.
 
 What changed from the pre-1.0 layout, and why, is in
 [changes and security considerations](taf-spec-1.0-changes.md).
@@ -25,6 +34,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are to be read as described in RFC 
 | Term | Meaning |
 | --- | --- |
 | Reader | A program that validates an auth repo and its data repos, such as taf's updater |
+| Writer | A program that makes auth commits. It updates ref files and signs them, such as taf's `targets` commands |
 | Auth repo | An authentication repository |
 | Data repo | A target repository listed in the auth repo |
 | Auth commit | A commit on the auth repo's default branch. Commits on other branches of the auth repo aren't auth commits. Readers validate auth commits in first-parent order |
@@ -289,7 +299,9 @@ if it is at a commit made on top of `e2` other than `e3`.
 | Branch or list ref | its last entry | behind | ahead or off. Ahead is a warning while unauthenticated commits are allowed |
 | Pointer | its last move | behind | ahead or off |
 
-Git refs are checked once, against the last auth commit validated.
+Git refs are checked once, against the last auth commit validated. A reader checks them when it
+checks the data repos, for example when there are new auth commits. It doesn't have to check them
+on every run.
 
 ## 7 Migration from the pre-1.0 layout
 
@@ -379,7 +391,7 @@ There are 21 checks. Each has an id that readers report and tests refer to.
 | `spec.migration` | The migration commit's ref files differ from the conversion of the pre-1.0 history before it, with the renames its pointers show. Moves files are checked by their shape ([7.3](#73-moves-of-converted-pointers)). Refs outside `refs/heads/` are ignored ([7.4](#74-the-migration-commit)) | error |
 | `metadata.signed` | TUF rejects the auth commit | error |
 | `metadata.version` | A role's version goes down, or a role's metadata changes without a new version. Versions no longer have to go up by exactly one | error |
-| `metadata.expiry` | The timestamp metadata of the last auth commit has expired at the reference time. Readers MUST NOT turn this into a warning | error |
+| `metadata.expiry` | The timestamp metadata of the last auth commit has expired at the reference time. Readers MUST NOT turn this into a warning. Expired metadata of other roles is reported as in the pre-1.0 rules: a warning unless the reader runs in strict mode | error |
 
 ### 8.2 Ref files
 
@@ -420,6 +432,12 @@ There are 21 checks. Each has an id that readers report and tests refer to.
   states even though a later entry's hash covers them.
 - Readers check what a pointer may do, not why it was created or re-targeted. A holder of the key
   that signs pointers can switch `current.json` to a new pointer over any authenticated branch.
+- Each auth commit re-signs the whole history of every ref it lists. A key that signs ref files
+  could rewrite a ref's past in one auth commit, and only a comparison with the previous auth commit
+  catches it. Reading only the newest ref file, for example to look up a past state, is safe only
+  after every auth commit up to it has been validated.
+- Move times and `publish-date` are signed claims. Readers check that they are consistent
+  ([8.3](#83-pointers)), not that they are true.
 - Expiry is the only defense against a mirror that keeps serving an old state, which is why
   `metadata.expiry` is never a warning.
 - Readers that implement only the pre-1.0 layout and predate [2](#2-spec-version) don't refuse a
