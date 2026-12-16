@@ -71,6 +71,11 @@
   explain.
 - taf is public: don't reference private repositories, closed-source paths, or
   how a downstream product uses taf internally. Describe the behaviour instead.
+- Write specs, docs, PR bodies and review replies for a reader who doesn't know
+  the design yet. Start with the problem a change solves. Put one idea in each
+  sentence, and connect sentences with words such as "because" or "so" instead
+  of colons and semicolons. Define a term before using it, and avoid phrases
+  that AI overuses, such as "lands" or "lives in".
 
 ## Changelog, commits and PRs
 
