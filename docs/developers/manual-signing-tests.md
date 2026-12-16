@@ -248,7 +248,7 @@ Expected:
 
 - `add-signing-key` adds the P-384 key without `--scheme`, and root is signed by both YubiKeys.
 - The first `rotate-key` stops with "An RSA key can be used with several signing schemes ... pass --scheme".
-- The second one revokes the P-384 key and adds the maintainer key to targets, in two commits.
+- The second one adds the maintainer key to targets, signs targets with it and revokes the P-384 key, in one commit.
 
 ### A11. YubiKeys with all signing slots used
 

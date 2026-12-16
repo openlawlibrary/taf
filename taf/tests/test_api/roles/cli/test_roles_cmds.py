@@ -151,39 +151,35 @@ def test_revoke_key_cmd_expect_success(auth_repo, roles_keystore):
         auth_repo.reset_to_head()
 
 
-def test_rotate_key_cmd_expect_success(auth_repo, roles_keystore):
+def test_rotate_key_cmd_expect_success(
+    auth_repo_with_delegations, keystore_with_new_key
+):
     runner = CliRunner()
+    keystore = keystore_with_new_key
 
     with runner.isolated_filesystem():
-        targest_keyids = auth_repo.get_keyids_of_role("targets")
-        key_to_rotate = targest_keyids[-1]
-        pub_key_path = Path(roles_keystore, "delegated_role1.pub")
-
-        assert len(targest_keyids) == 2
-
-        runner.invoke(
+        key_to_rotate = auth_repo_with_delegations.get_keyids_of_role("delegated_role")[
+            0
+        ]
+        result = runner.invoke(
             taf,
             [
                 "roles",
                 "rotate-key",
                 f"{key_to_rotate}",
                 "--path",
-                f"{str(auth_repo.path)}",
+                f"{str(auth_repo_with_delegations.path)}",
                 "--pub-key-path",
-                f"{pub_key_path}",
+                f"{keystore / 'innermost_role.pub'}",
                 "--scheme",
                 "rsa-pkcs1v15-sha256",
                 "--keystore",
-                f"{str(roles_keystore)}",
-                "--revoke-commit-msg",
-                "Remove targets key",
-                "--add-commit-msg",
-                "Add signing key",
+                f"{str(keystore)}",
+                "--commit-msg",
+                "Rotate delegated_role key",
             ],
         )
-        new_targets_keyids = auth_repo.get_keyids_of_role("targets")
-
-        assert len(new_targets_keyids) == 2
-        # TODO: this assert does not pass. I assumed that the rotated key would not be in targets keyids,
-        # but I might have misunderstood what I needed to assert
-        assert key_to_rotate not in new_targets_keyids
+        assert result.exit_code == 0
+        new_keyids = auth_repo_with_delegations.get_keyids_of_role("delegated_role")
+        assert len(new_keyids) == 2
+        assert key_to_rotate not in new_keyids

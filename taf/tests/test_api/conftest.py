@@ -226,6 +226,18 @@ def roles_keystore(keystore_delegations):
 
 
 @pytest.fixture
+def keystore_with_new_key(keystore_delegations, tmp_path):
+    """keystore_delegations with the innermost_role key, which the roles of
+    auth_repo_with_delegations don't use, also saved under a name of each of
+    these roles, so that it can sign any of them"""
+    keystore = tmp_path / "keystore"
+    shutil.copytree(keystore_delegations, keystore)
+    for key_name in ["root4", "targets3", "delegated_role3", "snapshot1", "timestamp1"]:
+        shutil.copy(keystore / "innermost_role", keystore / key_name)
+    return keystore
+
+
+@pytest.fixture
 def caplog(caplog: LogCaptureFixture):
     """
     Override pytest capture logging (caplog fixture) to point to loguru logging instead.

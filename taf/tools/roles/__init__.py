@@ -416,10 +416,7 @@ def rotate_signing_key_command():
         default=None,
         help="Signing scheme of the key, if it is an RSA key. An RSA key file does not record it",
     )
-    @click.option("--revoke-commit-msg", default=None, help="Revoke key commit message")
-    @click.option(
-        "--add-commit-msg", default=None, help="Add new signing key commit message"
-    )
+    @click.option("--commit-msg", default=None, help="Commit message")
     @common_repo_edit_options
     @pin_managed
     def rotate_key(
@@ -429,8 +426,7 @@ def rotate_signing_key_command():
         pub_key_path,
         scheme,
         keystore,
-        revoke_commit_msg,
-        add_commit_msg,
+        commit_msg,
         pin_manager,
         keys_description,
         no_remote_check,
@@ -443,8 +439,7 @@ def rotate_signing_key_command():
             key_id=keyid,
             keystore=keystore,
             pub_key_path=pub_key_path,
-            revoke_commit_msg=revoke_commit_msg,
-            add_commit_msg=add_commit_msg,
+            commit_msg=commit_msg,
             keys_description=keys_description,
             skip_remote_check=no_remote_check,
             commit=not no_commit,

@@ -6,7 +6,12 @@ from collections import defaultdict
 import json
 from pathlib import Path
 from logdecorator import log_on_end, log_on_error, log_on_start
-from taf.api.api_workflow import manage_repo_and_signers, transactional_execution
+from taf.api.api_workflow import (
+    load_auth_repo_with_key_names,
+    load_signers_of_roles,
+    manage_repo_and_signers,
+    role_priority,
+)
 from taf.api.utils._conf import read_keys_name_mapping
 from taf.tuf.keys import get_sslib_key_from_value, is_rsa_scheme
 from taf.api.utils._git import check_if_clean_and_synced
@@ -188,7 +193,7 @@ def add_role_paths(
     """
 
     if auth_repo is None:
-        auth_repo = AuthenticationRepository(path=path, pin_manger=pin_manager)
+        auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
     elif auth_repo.pin_manager is None:
         auth_repo.pin_manager = pin_manager
 
@@ -259,9 +264,7 @@ def add_roles(
         None
     """
 
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
 
     roles_keys_data_new = _initialize_roles_and_keystore_for_existing_repo(
         path,
@@ -372,9 +375,7 @@ def add_signing_key(
 
     roles_keys = {role: [pub_key] for role in roles}
 
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
 
     with manage_repo_and_signers(
         auth_repo,
@@ -442,9 +443,7 @@ def revoke_signing_key(
         None
     """
 
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
 
     roles_to_update = roles or auth_repo.find_keysid_roles([key_id])
 
@@ -497,30 +496,30 @@ def rotate_signing_key(
     roles: Optional[List[str]] = None,
     keystore: Optional[str] = None,
     push: Optional[bool] = True,
-    revoke_commit_msg: Optional[str] = None,
-    add_commit_msg: Optional[str] = None,
+    commit_msg: Optional[str] = None,
     keys_description: Optional[str] = None,
     commit: Optional[bool] = True,
     scheme: Optional[str] = None,
 ) -> None:
     """
-    Rotate signing key. Remove it from one or more roles and add a new signing key.
+    Rotate signing key. Add the new key to one or more roles, sign these roles again
+    by updating their expiration dates, including the new key's signature, then revoke the old key.
+    Nothing is written if a step fails, e.g. if the new key's signer can't be loaded.
     Update root metadata if one or more roles is one of the main TUF roles,
     parent target role if one of the roles is a delegated target role and timestamp and snapshot in any case.
 
     Arguments:
         path: Path to the authentication repository.
-        roles: A list of roles whose signing keys need to be extended.
+        roles: A list of roles whose key is rotated. All roles of the old key by default.
         key_id: id of the key to be removed
         pub_key_path (optional): path to the file containing the public component of the new key.
         keystore (optional): Location of the keystore files.
         commit (optional): Indicates if the changes should be committed and pushed automatically.
         push (optional): Flag specifying whether to push to remote.
-        revoke_commit_msg(optional): First commit message, when revokig the specified key. Will be necessary to enter it if not provided.
-        add_commit_msg(optional): Second commit message, when addug a new signing key. Will be necessary to enter it if not provided.
+        commit_msg(optional): Commit message. Will be necessary to enter it if not provided.
         scheme (optional): Signing scheme of the new key. Needed for RSA keys.
     Side Effects:
-        Updates metadata files (parents of the affected roles, snapshot and timestamp).
+        Updates metadata files (the affected roles, their parents, snapshot and timestamp).
         Writes changes to disk.
 
     Returns:
@@ -528,33 +527,73 @@ def rotate_signing_key(
     """
 
     pub_key = _load_pub_key_from_file(pub_key_path, scheme)
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
-    roles = roles or auth_repo.find_keysid_roles([key_id])
-
-    with transactional_execution(auth_repo):
-        revoke_signing_key(
-            path=path,
-            pin_manager=pin_manager,
-            key_id=key_id,
-            roles=roles,
-            keystore=keystore,
-            commit=commit,
-            push=False,
-            commit_msg=revoke_commit_msg,
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
+    if not roles:
+        roles_of_key = sorted(
+            auth_repo.find_keysid_roles([key_id], check_threshold=False),
+            key=role_priority,
+        )
+        if len(roles_of_key) > 1 and not click.confirm(
+            f"Key {key_id} is a signing key of roles {', '.join(roles_of_key)} "
+            "and will be rotated in all of them. To rotate it only in some of "
+            "these roles, answer no and run the command again with --role. Proceed?"
+        ):
+            return
+        roles = roles_of_key
+    if not roles:
+        raise TAFError("Key not used to sign any role")
+    roles_without_old_key = [
+        role
+        for role in roles
+        if key_id not in (auth_repo.get_keyids_of_role(role) or [])
+    ]
+    if roles_without_old_key:
+        raise TAFError(
+            f"Old key is not a signing key of role(s) {', '.join(roles_without_old_key)}"
         )
 
-        add_signing_key(
-            path=path,
-            pin_manager=pin_manager,
-            roles=roles,
-            pub_key=pub_key,
-            keystore=keystore,
-            commit=commit,
-            push=push,
-            commit_msg=add_commit_msg,
+    with manage_repo_and_signers(
+        auth_repo,
+        roles=roles,
+        keystore=keystore,
+        load_snapshot_and_timestamp=True,
+        load_parents=True,
+        load_roles=False,
+        commit=commit,
+        push=push,
+        commit_msg=commit_msg,
+    ):
+        added_keys, _, invalid_keys = auth_repo.add_metadata_keys(
+            {role: [pub_key] for role in roles}
         )
+        if invalid_keys:
+            raise TAFError(f"Key is invalid for role(s) {', '.join(invalid_keys)}")
+        # give each metadata file only one new version
+        auth_repo.add_to_open_metadata(
+            [
+                *auth_repo.find_parents_of_roles(list(added_keys)),
+                "snapshot",
+                "timestamp",
+            ]
+        )
+
+        # loaded only now, so that the new key's signer is loaded too
+        load_signers_of_roles(auth_repo, roles, keystore)
+        not_loaded_roles = [
+            role for role in roles if pub_key.keyid not in auth_repo.signer_cache[role]
+        ]
+        if not_loaded_roles:
+            raise TAFError(
+                f"Could not load the new key to sign {', '.join(not_loaded_roles)}"
+            )
+
+        for role in roles:
+            auth_repo.set_metadata_expiration_date(role)
+
+        auth_repo.revoke_metadata_key(key_id=key_id, roles=roles)
+
+        auth_repo.remove_from_open_metadata(["snapshot", "timestamp"])
+        auth_repo.update_snapshot_and_timestamp()
 
 
 # TODO this is probably outdated, the format of the outputted roles_key_infos
