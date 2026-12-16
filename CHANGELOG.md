@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning][semver].
 - `taf keystore generate` asks before overwriting key files ([839])
 - Keystore paths can't contain '#' or '?' ([839])
 - Improve the signing user experience, e.g. ask for another keystore when keys can't be loaded ([839])
+- `taf roles rotate-key` makes one commit, `--commit-msg` replaces `--add-commit-msg` and `--revoke-commit-msg`
 
 ### Removed
 
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- Fix `taf roles rotate-key`
 - Match exact ref in `branch_exists` remote lookup ([851])
 - Merge auth commits when updating with `no_targets` ([842])
 - Make generated private keys readable only by their owner ([839])

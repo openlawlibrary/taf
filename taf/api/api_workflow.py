@@ -10,6 +10,7 @@ from taf.api.utils._conf import (
     enter_keystore_path,
     find_keystore,
     find_taf_directory,
+    read_keys_name_mapping,
 )
 from taf.auth_repo import AuthenticationRepository
 from taf.config import load_config
@@ -26,6 +27,7 @@ from taf.messages import git_commit_message
 from taf.constants import METADATA_DIRECTORY_NAME
 from taf.log import taf_logger
 from taf.tuf.keys import _get_legacy_keyid
+from taf.yubikey.yubikey_manager import PinManager
 
 
 def key_management(
@@ -301,18 +303,6 @@ def _map_keynames_to_keyids(
     return key_id_pins
 
 
-@contextmanager
-def transactional_execution(auth_repo):
-    initial_commit = auth_repo.head_commit()
-    try:
-        yield
-    except PushFailedError:
-        pass
-    except Exception:
-        auth_repo.reset_to_commit(initial_commit, hard=True)
-        raise
-
-
 def _checked_keystore(keystore: Path) -> Path:
     """Return keystore if it holds keys, otherwise another keystore that the
     user enters, see _enter_another_keystore"""
@@ -339,6 +329,24 @@ def _enter_another_keystore(error_message: str) -> Optional[Path]:
     return Path(entered_keystore) if entered_keystore else None
 
 
+def load_signers_of_roles(
+    auth_repo: AuthenticationRepository,
+    roles: List[str],
+    keystore: Optional[Union[str, Path]] = None,
+) -> None:
+    """Load the signers of roles, root first, and add them to the signer cache.
+    If a role's signers can't be loaded, ask for another keystore"""
+    if not keystore:
+        keystore_path = find_keystore(auth_repo.path)
+    else:
+        keystore_path = _checked_keystore(Path(keystore))
+    for role in sorted(roles, key=role_priority):
+        signers, keystore_path = _load_signers_or_enter_keystore(
+            auth_repo, role, keystore_path
+        )
+        auth_repo.add_signers_to_cache({role: signers})
+
+
 def _load_signers_or_enter_keystore(
     auth_repo: AuthenticationRepository, role: str, keystore: Optional[Path]
 ) -> Tuple[List, Optional[Path]]:
@@ -354,6 +362,18 @@ def _load_signers_or_enter_keystore(
             if entered_keystore is None:
                 raise
             keystore = _checked_keystore(entered_keystore)
+
+
+def load_auth_repo_with_key_names(
+    path: Union[str, Path],
+    pin_manager: PinManager,
+    keys_description: Optional[Union[str, Path, Dict]] = None,
+) -> AuthenticationRepository:
+    """Return the authentication repository at path, with the names of the
+    keys listed in keys_description"""
+    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
+    auth_repo.add_key_names(read_keys_name_mapping(keys_description, auth_repo))
+    return auth_repo
 
 
 @contextmanager
@@ -405,18 +425,11 @@ def manage_repo_and_signers(
         if load_snapshot_and_timestamp:
             roles_to_load.add("snapshot")
             roles_to_load.add("timestamp")
-        if roles_to_load:
-            if not keystore:
-                keystore_path = find_keystore(auth_repo.path)
-            else:
-                keystore_path = _checked_keystore(Path(keystore))
-            sorted_roles_to_load = sorted(roles_to_load, key=role_priority)
-            for role in sorted_roles_to_load:
-                if not auth_repo.check_if_keys_loaded(role):
-                    signers, keystore_path = _load_signers_or_enter_keystore(
-                        auth_repo, role, keystore_path
-                    )
-                    auth_repo.add_signers_to_cache({role: signers})
+        roles_not_loaded = [
+            role for role in roles_to_load if not auth_repo.check_if_keys_loaded(role)
+        ]
+        if roles_not_loaded:
+            load_signers_of_roles(auth_repo, roles_not_loaded, keystore)
         yield
         if commit and auth_repo.something_to_commit():
             if not commit_msg and commit_key:

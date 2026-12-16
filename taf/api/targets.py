@@ -5,7 +5,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 from logdecorator import log_on_end, log_on_error, log_on_start
-from taf.api.api_workflow import manage_repo_and_signers
+from taf.api.api_workflow import load_auth_repo_with_key_names, manage_repo_and_signers
 from taf.api.roles import (
     initialize_roles_and_keystore,
     add_role,
@@ -96,9 +96,7 @@ def add_target_repo(
     Returns:
         None
     """
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
 
     if library_dir is None:
         library_dir = str(auth_repo.path.parent.parent)
@@ -538,9 +536,7 @@ def remove_target_repo(
     Returns:
         None
     """
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
 
     tarets_updated = _remove_from_repositories_json(auth_repo, target_name)
 
@@ -680,8 +676,7 @@ def update_target_repos_from_repositories_json(
             Path(library_dir), repo_name, repo_path, add_branch
         )
 
-    auth_repo = AuthenticationRepository(path=repo_path, pin_manager=pin_manager)
-    auth_repo.add_key_names(read_keys_name_mapping(keys_description, auth_repo))
+    auth_repo = load_auth_repo_with_key_names(repo_path, pin_manager, keys_description)
     register_target_files(
         path=repo_path,
         pin_manager=pin_manager,
@@ -731,9 +726,7 @@ def update_and_sign_targets(
         None
     """
     repo_path = Path(path).resolve()
-    auth_repo = AuthenticationRepository(path=repo_path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(roles_key_infos, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(repo_path, pin_manager, roles_key_infos)
 
     if library_dir is None:
         library_dir = str(repo_path.parent.parent)  # Ensure this uses the Path object
