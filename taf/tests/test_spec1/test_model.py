@@ -108,103 +108,136 @@ CURRENT_PATH = current_file_path(REPO)
 MOVES_PATH = moves_file_path(REPO, "p")
 
 
-@pytest.mark.parametrize(
-    "path, content",
-    [
-        pytest.param(REF_PATH, b"\xff", id="not-utf8"),
-        pytest.param(REF_PATH, b"[", id="not-json"),
-        pytest.param(REF_PATH, "text", id="not-array-or-object"),
-        pytest.param(
-            REF_PATH, b'[{"commit": "%s", "note": NaN}]' % A.encode(), id="nan"
-        ),
-        pytest.param(REF_PATH, b"[" * 100000 + b"]" * 100000, id="too-deep"),
-        pytest.param(
-            REF_PATH,
-            b'{"entries": [{"commit": "%s", "commit": "%s"}]}'
-            % (A.encode(), B.encode()),
-            id="duplicate-key",
-        ),
-        pytest.param("ns/site/refs/heads/x", [{"commit": A}], id="no-json-suffix"),
-        pytest.param(
-            "ns/site/refs/heads/a//b.json", [{"commit": A}], id="bad-ref-name"
-        ),
-        pytest.param(REF_PATH, [], id="list-empty"),
-        pytest.param(REF_PATH, ["x"], id="entry-not-object"),
-        pytest.param(REF_PATH, [{}], id="entry-no-commit"),
-        pytest.param(REF_PATH, [{"commit": A.upper()}], id="commit-uppercase"),
-        pytest.param(
-            REF_PATH,
-            [{"commit": A, "publish-date": "2026-02-30"}],
-            id="publish-date-invalid",
-        ),
-        pytest.param(
-            REF_PATH,
-            [{"commit": A, "publish-date": "2026-01-05T00:00:00Z"}],
-            id="publish-date-time",
-        ),
-        pytest.param(REF_PATH, {"header": 1}, id="branch-no-entries"),
-        pytest.param(
-            REF_PATH,
-            {
-                "fork": {"from": "refs/heads/y", "commit-from": A},
-                "entries": [{"commit": B}],
-            },
-            id="fork-missing-field",
-        ),
-        pytest.param(
-            REF_PATH,
-            {
-                "fork": {"from": "y", "commit-from": A, "parent-tip": A},
-                "entries": [{"commit": B}],
-            },
-            id="fork-from-not-ref",
-        ),
-        pytest.param(REF_PATH, {**POINTER, "name": "x"}, id="pointer-extra-field"),
-        pytest.param(
-            REF_PATH,
-            {"type": "sym", "entries": [{"frozen-at": A}]},
-            id="pointer-starts-frozen",
-        ),
-        pytest.param(
-            REF_PATH,
-            {"type": "sym", "entries": [{"target": "refs/heads/b"}]},
-            id="pointer-target-no-commit",
-        ),
-        pytest.param(
-            REF_PATH,
-            {"type": "sym", "entries": [{"target": "b", "commit": A}]},
-            id="pointer-target-not-ref",
-        ),
-        pytest.param(
-            REF_PATH,
-            {
-                "type": "sym",
-                "entries": [POINTER["entries"][0], {"frozen-at": A, "commit": A}],
-            },
-            id="frozen-extra-field",
-        ),
-        pytest.param(
-            CURRENT_PATH,
-            {**POINTER, "entries": POINTER["entries"] + [{"frozen-at": A}]},
-            id="current-frozen",
-        ),
-        pytest.param(CURRENT_PATH, [{"commit": A}], id="current-list"),
-        pytest.param(CURRENT_PATH, {**POINTER, "type": "list"}, id="current-type"),
-        pytest.param(MOVES_PATH, {"moves": []}, id="moves-empty"),
-        pytest.param(
-            MOVES_PATH,
-            {"moves": [{"commit": A, "moved-at": "2026-01-05T06:00:00+01:00"}]},
-            id="moved-at-not-utc",
-        ),
-        pytest.param(MOVES_PATH, {"moves": [{"commit": A}]}, id="move-no-moved-at"),
-    ],
-)
-def test_parse_ref_file_schema_finding(path, content):
+def _assert_schema_finding(path, content):
     ref_file, findings = parse_ref_file(path, _bytes(content))
     assert ref_file is None
     assert [(f.check, f.repo, f.ref) for f in findings] == [
         ("ref.schema", REPO, path[len(REPO) + 1 :])
     ]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(b"\xff", id="not-utf8"),
+        pytest.param(b"[", id="not-json"),
+        pytest.param(b"[" * 100000 + b"]" * 100000, id="too-deep"),
+    ],
+)
+def test_parse_ref_file_where_data_unreadable_expect_schema_finding(data):
+    _assert_schema_finding(REF_PATH, data)
+
+
+def test_parse_ref_file_where_nan_expect_schema_finding():
+    data = b'[{"commit": "%s", "note": NaN}]' % A.encode()
+    _assert_schema_finding(REF_PATH, data)
+
+
+def test_parse_ref_file_where_duplicate_key_expect_schema_finding():
+    data = b'[{"commit": "%s", "commit": "%s"}]' % (A.encode(), B.encode())
+    _assert_schema_finding(REF_PATH, data)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param("ns/site/refs/heads/x", id="no-json-suffix"),
+        pytest.param("ns/site/refs/heads/a//b.json", id="bad-ref-name"),
+    ],
+)
+def test_parse_ref_file_where_file_name_invalid_expect_schema_finding(path):
+    _assert_schema_finding(path, [{"commit": A}])
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param("text", id="not-array-or-object"),
+        pytest.param([], id="list-empty"),
+        pytest.param({"header": 1}, id="branch-no-entries"),
+    ],
+)
+def test_parse_ref_file_where_no_entries_expect_schema_finding(content):
+    _assert_schema_finding(REF_PATH, content)
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        pytest.param("x", id="not-object"),
+        pytest.param({}, id="no-commit"),
+        pytest.param({"commit": A.upper()}, id="commit-uppercase"),
+        pytest.param({"commit": A, "publish-date": "2026-02-30"}, id="no-such-date"),
+        pytest.param(
+            {"commit": A, "publish-date": "2026-01-05T00:00:00Z"}, id="date-with-time"
+        ),
+    ],
+)
+def test_parse_ref_file_where_list_entry_invalid_expect_schema_finding(entry):
+    _assert_schema_finding(REF_PATH, [entry])
+
+
+def test_parse_ref_file_where_fork_has_no_parent_tip_expect_schema_finding():
+    content = {
+        "fork": {"from": "refs/heads/y", "commit-from": A},
+        "entries": [{"commit": B}],
+    }
+    _assert_schema_finding(REF_PATH, content)
+
+
+def test_parse_ref_file_where_fork_from_not_a_git_ref_expect_schema_finding():
+    content = {
+        "fork": {"from": "y", "commit-from": A, "parent-tip": A},
+        "entries": [{"commit": B}],
+    }
+    _assert_schema_finding(REF_PATH, content)
+
+
+def test_parse_ref_file_where_pointer_has_extra_field_expect_schema_finding():
+    _assert_schema_finding(REF_PATH, {**POINTER, "name": "x"})
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        pytest.param([{"frozen-at": A}], id="starts-frozen"),
+        pytest.param([{"target": "refs/heads/b"}], id="target-no-commit"),
+        pytest.param([{"target": "b", "commit": A}], id="target-not-ref"),
+        pytest.param(
+            POINTER["entries"] + [{"frozen-at": A, "commit": A}],
+            id="frozen-extra-field",
+        ),
+    ],
+)
+def test_parse_ref_file_where_pointer_entries_invalid_expect_schema_finding(entries):
+    _assert_schema_finding(REF_PATH, {"type": "sym", "entries": entries})
+
+
+def test_parse_ref_file_where_current_is_frozen_expect_schema_finding():
+    content = {"type": "sym", "entries": POINTER["entries"] + [{"frozen-at": A}]}
+    _assert_schema_finding(CURRENT_PATH, content)
+
+
+def test_parse_ref_file_where_current_is_a_list_expect_schema_finding():
+    _assert_schema_finding(CURRENT_PATH, [{"commit": A}])
+
+
+def test_parse_ref_file_where_current_has_wrong_type_expect_schema_finding():
+    _assert_schema_finding(CURRENT_PATH, {**POINTER, "type": "list"})
+
+
+@pytest.mark.parametrize(
+    "moves",
+    [
+        pytest.param([], id="empty"),
+        pytest.param([{"commit": A}], id="no-moved-at"),
+        pytest.param(
+            [{"commit": A, "moved-at": "2026-01-05T06:00:00+01:00"}], id="not-utc"
+        ),
+    ],
+)
+def test_parse_ref_file_where_moves_invalid_expect_schema_finding(moves):
+    _assert_schema_finding(MOVES_PATH, {"moves": moves})
 
 
 def test_parse_repo_ref_files():

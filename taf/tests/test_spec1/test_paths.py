@@ -12,46 +12,46 @@ from taf.spec1.paths import (
 )
 
 
-@pytest.mark.parametrize(
-    "path, expected",
-    [
-        (
-            ref_file_path("ns/site", "builds/1"),
-            RefFilePath(
-                "ns/site", "refs/heads/builds/1.json", FileKind.REF, "builds/1"
-            ),
-        ),
-        (
-            moves_file_path("ns/site", "release/1"),
-            RefFilePath(
-                "ns/site",
-                "refs/heads/release/1.moves.json",
-                FileKind.MOVES,
-                "release/1",
-            ),
-        ),
-        (
-            current_file_path("ns/site"),
-            RefFilePath("ns/site", "refs/heads/current.json", FileKind.CURRENT, None),
-        ),
-        (
-            "ns/site/refs/heads/a/current.json",
-            RefFilePath(
-                "ns/site", "refs/heads/a/current.json", FileKind.REF, "a/current"
-            ),
-        ),
-        (
-            "ns/site/refs/heads/main",
-            RefFilePath("ns/site", "refs/heads/main", FileKind.REF, None),
-        ),
-        (
-            "ns/site/refs/heads/../x.json",
-            RefFilePath("ns/site", "refs/heads/../x.json", FileKind.REF, None),
-        ),
-    ],
-)
-def test_split_ref_file_path(path, expected):
-    assert split_ref_file_path(path) == expected
+def test_split_ref_file_path_where_ref_file_expect_ref():
+    path = ref_file_path("ns/site", "builds/1")
+    assert split_ref_file_path(path) == RefFilePath(
+        "ns/site", "refs/heads/builds/1.json", FileKind.REF, "builds/1"
+    )
+
+
+def test_split_ref_file_path_where_moves_file_expect_moves():
+    path = moves_file_path("ns/site", "release/1")
+    assert split_ref_file_path(path) == RefFilePath(
+        "ns/site", "refs/heads/release/1.moves.json", FileKind.MOVES, "release/1"
+    )
+
+
+def test_split_ref_file_path_where_current_file_expect_current():
+    path = current_file_path("ns/site")
+    assert split_ref_file_path(path) == RefFilePath(
+        "ns/site", "refs/heads/current.json", FileKind.CURRENT, None
+    )
+
+
+def test_split_ref_file_path_where_nested_current_file_expect_ref():
+    path = "ns/site/refs/heads/a/current.json"
+    assert split_ref_file_path(path) == RefFilePath(
+        "ns/site", "refs/heads/a/current.json", FileKind.REF, "a/current"
+    )
+
+
+def test_split_ref_file_path_where_no_json_suffix_expect_no_name():
+    path = "ns/site/refs/heads/main"
+    assert split_ref_file_path(path) == RefFilePath(
+        "ns/site", "refs/heads/main", FileKind.REF, None
+    )
+
+
+def test_split_ref_file_path_where_ref_name_invalid_expect_no_name():
+    path = "ns/site/refs/heads/../x.json"
+    assert split_ref_file_path(path) == RefFilePath(
+        "ns/site", "refs/heads/../x.json", FileKind.REF, None
+    )
 
 
 @pytest.mark.parametrize(
