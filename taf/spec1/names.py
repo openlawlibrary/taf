@@ -1,5 +1,5 @@
 """
-Every file and field name taf spec 1.0 defines (spec 1.0 §2, §3). Other modules use these
+Every file and field name taf spec 1.0 uses (spec 1.0 §2, §3, §5). Other modules use these
 constants, so a name change in the spec is a change here only.
 """
 
@@ -22,3 +22,6 @@ FROZEN_AT = "frozen-at"
 MOVES = "moves"
 MOVED_AT = "moved-at"
 SPEC_VERSION = "taf-spec-version"
+REPOSITORIES = "repositories"
+CUSTOM = "custom"
+ALLOW_UNAUTHENTICATED = "allow-unauthenticated-commits"

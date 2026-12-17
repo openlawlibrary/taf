@@ -26,6 +26,8 @@ class PyGitRepository:
         Used for walking a git tree. The child's content is read only when
         it is used, so a blob's size can be checked before reading it.
         """
+        if not isinstance(parent, pygit2.Tree):
+            return None
         try:
             return parent[path_part]
         except KeyError:
@@ -132,9 +134,9 @@ class PyGitRepository:
         """
         obj = self.repo.get(commit.hash)
         root = self._get_object_at_path(obj, path)
-        if root is None:
+        if not isinstance(root, pygit2.Tree):
             raise GitError(
                 self.encapsulating_repo,
-                message=f"fatal: Path '{path}' does not exist in '{commit}'",
+                message=f"fatal: Path '{path}' is not a directory in '{commit}'",
             )
         return self._list_files_at_revision(root)
