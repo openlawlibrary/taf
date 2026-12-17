@@ -400,11 +400,13 @@ def get_piv_public_keys_pem(serial=None) -> dict:
 
 
 @raise_yubikey_err("Cannot get public keys in TUF format.")
-def get_piv_public_keys_tuf(scheme=None, serial=None, taf_repo=None) -> dict:
+def get_piv_public_keys_tuf(
+    scheme=None, serial=None, taf_repo=None, known_keys=None
+) -> dict:
     """Return the public key of every occupied PIV slot on a YubiKey, in
-    TUF's key format. Keys listed in taf_repo's metadata are returned as
-    listed there. Keys that it does not list are built with scheme, and left
-    out if they can't be, like RSA keys when scheme is not given.
+    TUF's key format. Keys listed in taf_repo's metadata or in known_keys are
+    returned as listed there. Other keys are built with scheme, and left out
+    if they can't be, like RSA keys when scheme is not given.
 
     Returns:
         Dict mapping serial number to a dict of {SLOT: SSlibKey}.
@@ -414,6 +416,7 @@ def get_piv_public_keys_tuf(scheme=None, serial=None, taf_repo=None) -> dict:
     """
     taf_logger.debug(f"Extracting TUF-format public keys from serial={serial}")
     metadata_keys = taf_repo.get_metadata_keys() if taf_repo is not None else {}
+    metadata_keys.update({key.keyid: key for key in known_keys or []})
     keys: dict = {}
     for dev_serial, slot_pems in get_piv_public_keys_pem(serial=serial).items():
         dev_keys = {}
@@ -697,7 +700,10 @@ def _read_and_check_yubikeys(
     hide_already_loaded_message,
     hide_threshold_message,
     key_id_pins,
+    keys=None,
 ):
+    """Read the inserted YubiKeys and return their keys that are among keys,
+    or, if keys are not given, the keys of role listed in metadata"""
     taf_logger.debug(
         f"_read_and_check_yubikeys for role='{role}', key_names={key_names}, retrying={retrying}"
     )
@@ -732,7 +738,7 @@ def _read_and_check_yubikeys(
             # per slot) - collect them all instead of stopping at the first
             # match. SIGNATURE is checked first to match prior behavior.
             device_keys = get_piv_public_keys_tuf(
-                serial=serial_num, taf_repo=taf_repo
+                serial=serial_num, taf_repo=taf_repo, known_keys=keys
             ).get(serial_num, {})
             ordered_slots = [SLOT.SIGNATURE] + [
                 s for s in device_keys if s != SLOT.SIGNATURE
@@ -742,7 +748,10 @@ def _read_and_check_yubikeys(
                 public_key = device_keys.get(candidate_slot)
                 if public_key is None:
                     continue
-                if not (
+                if keys is not None:
+                    if public_key.keyid not in {key.keyid for key in keys}:
+                        continue
+                elif not (
                     role is None
                     or taf_repo is None
                     or taf_repo.is_valid_metadata_yubikey(role, public_key)
@@ -1109,10 +1118,11 @@ def yubikey_prompt(
     yubikeys_to_skip=None,
     key_id_pins=None,
     scheme=None,
+    keys=None,
 ):
     """Prompt for YubiKey insertion, handle reading, verifying, and returning the discovered YubiKey(s).
     scheme is the signing scheme of a key that is registered but not in metadata yet, needed if it is
-    an RSA key."""
+    an RSA key. If keys are given, only YubiKeys that hold one of them are returned."""
     taf_logger.debug(
         f"yubikey_prompt called with role='{role}', key_names={key_names}, registering_new_key={registering_new_key}, creating_new_key={creating_new_key}"
     )
@@ -1159,6 +1169,7 @@ def yubikey_prompt(
                 hide_already_loaded_message,
                 hide_threshold_message,
                 key_id_pins,
+                keys=keys,
             )
 
         if not yubikeys and not retry_on_failure:

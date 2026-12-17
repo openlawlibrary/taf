@@ -101,7 +101,7 @@ def test_rotate_signing_key_when_new_key_cannot_be_loaded(
     old_keyid = auth_repo_with_delegations.get_keyids_of_role("delegated_role")[0]
     head_commit = auth_repo_with_delegations.head_commit()
 
-    with pytest.raises(TAFError):
+    with mock.patch("click.confirm", return_value=False), pytest.raises(TAFError):
         _rotate_signing_key(repo_path, pin_manager, old_keyid, keystore_delegations)
 
     auth_repo = AuthenticationRepository(path=repo_path)
@@ -126,3 +126,19 @@ def test_rotate_signing_key_without_commit(
     assert old_keyid not in auth_repo.get_keyids_of_role("delegated_role")
     assert auth_repo.head_commit() == head_commit
     assert auth_repo.something_to_commit()
+
+
+def test_rotate_signing_key_when_old_key_is_lost(
+    auth_repo_with_delegations: AuthenticationRepository,
+    keystore_with_new_key: Path,
+    pin_manager: PinManager,
+):
+    repo_path = str(auth_repo_with_delegations.path)
+    old_keyid = _get_keyid(keystore_with_new_key / "delegated_role1.pub")
+    (keystore_with_new_key / "delegated_role1").unlink()
+
+    _rotate_signing_key(repo_path, pin_manager, old_keyid, keystore_with_new_key)
+
+    auth_repo = AuthenticationRepository(path=repo_path)
+    assert old_keyid not in auth_repo.get_keyids_of_role("delegated_role")
+    validate_repository(repo_path)

@@ -23,6 +23,7 @@ from taf.keys import (
     load_sorted_keys_of_new_roles,
 )
 from taf.signers.keystore import get_key_name
+from taf.signers.loaders import load_signer_of_new_key
 from taf.api.utils._conf import enter_keystore_path, find_keystore
 from taf.auth_repo import AuthenticationRepository
 from taf.constants import (
@@ -551,6 +552,7 @@ def rotate_signing_key(
         raise TAFError(
             f"Old key is not a signing key of role(s) {', '.join(roles_without_old_key)}"
         )
+    new_signer = load_signer_of_new_key(auth_repo, roles, pub_key, keystore)
 
     with manage_repo_and_signers(
         auth_repo,
@@ -577,15 +579,10 @@ def rotate_signing_key(
             ]
         )
 
-        # loaded only now, so that the new key's signer is loaded too
+        # loaded after the new key was added, so that the new key counts towards
+        # the roles' thresholds and the old key is not needed
+        auth_repo.add_signers_to_cache({role: [new_signer] for role in roles})
         load_signers_of_roles(auth_repo, roles, keystore)
-        not_loaded_roles = [
-            role for role in roles if pub_key.keyid not in auth_repo.signer_cache[role]
-        ]
-        if not_loaded_roles:
-            raise TAFError(
-                f"Could not load the new key to sign {', '.join(not_loaded_roles)}"
-            )
 
         for role in roles:
             auth_repo.set_metadata_expiration_date(role)

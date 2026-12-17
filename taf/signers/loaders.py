@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from logdecorator import log_on_start
-from securesystemslib.signer import Signer
+from securesystemslib.signer import Signer, SSlibKey
 
 from taf.api.utils._conf import find_keystore, missing_keystore_message
 from taf.auth_repo import AuthenticationRepository
@@ -25,12 +25,55 @@ def load_signers(
     keystore: Optional[str] = None,
     key_id_pins: Optional[Dict] = None,
     use_yubikeys_to_sign: bool = False,
+    loaded_signers: Optional[List[Signer]] = None,
 ) -> List[Signer]:
     """
     Load role's signing keys. Make sure that at least the threshold of keys was
     loaded, but allow loading more keys (so that a metadata file can be signed
-    by all of the role's keys if the user wants that)
+    by all of the role's keys if the user wants that). Keys of loaded_signers
+    are not loaded again and count towards the threshold
     """
+    taf_repo.add_default_names_of_role(role)
+    return load_role_signers(
+        taf_repo,
+        role,
+        _get_storages(taf_repo, keystore, key_id_pins=key_id_pins),
+        ask_before_input=not use_yubikeys_to_sign,
+        loaded_signers=loaded_signers,
+    )
+
+
+def load_signer_of_new_key(
+    taf_repo: AuthenticationRepository,
+    roles: List[str],
+    key: SSlibKey,
+    keystore: Optional[str] = None,
+) -> Signer:
+    """
+    Load the signer of a key that is not one of the roles' keys yet. A keystore
+    file of the key has to be named after the first of the roles
+    """
+    key_name = taf_repo.keys_name_mappings.get(key.keyid, key.keyid)
+    storages = _get_storages(
+        taf_repo,
+        keystore,
+        prompt_message=f"Please insert the YubiKey with the new signing key {key_name} and press ENTER",
+    )
+    try:
+        signers = load_role_signers(
+            taf_repo, roles[0], storages, keys=[key], threshold=1
+        )
+    except SigningError:
+        raise SigningError(f"Cannot load the new key {key_name}")
+    return signers[0]
+
+
+def _get_storages(
+    taf_repo: AuthenticationRepository,
+    keystore: Optional[str],
+    key_id_pins: Optional[Dict] = None,
+    prompt_message: Optional[str] = None,
+) -> List[KeyStorage]:
     if keystore is None:
         keystore_path = find_keystore(taf_repo.path)
         if keystore_path is None:
@@ -40,15 +83,16 @@ def load_signers(
 
     keystore_path = Path(keystore).expanduser().resolve() if keystore else None
 
-    taf_repo.add_default_names_of_role(role)
-    storages: List[KeyStorage] = [
+    return [
         KeystoreStorage(taf_repo, keystore_path),
         YubiKeyStorage(taf_repo, insert=False, key_id_pins=key_id_pins),
-        YubiKeyStorage(taf_repo, insert=True, key_id_pins=key_id_pins),
+        YubiKeyStorage(
+            taf_repo,
+            insert=True,
+            key_id_pins=key_id_pins,
+            prompt_message=prompt_message,
+        ),
     ]
-    return load_role_signers(
-        taf_repo, role, storages, ask_before_input=not use_yubikeys_to_sign
-    )
 
 
 def load_role_signers(
@@ -56,6 +100,9 @@ def load_role_signers(
     role: str,
     storages: List[KeyStorage],
     ask_before_input: bool = True,
+    loaded_signers: Optional[List[Signer]] = None,
+    keys: Optional[List[SSlibKey]] = None,
+    threshold: Optional[int] = None,
 ) -> List[Signer]:
     """
     Load signers of a role, trying the storages in order of their priority.
@@ -63,11 +110,21 @@ def load_role_signers(
     until the threshold of signers is reached, and after that only if the user
     wants to load more keys. Before the first storage that needs a device is
     used, the user is asked if they want to sign with it, unless
-    ask_before_input is False.
+    ask_before_input is False. Those of loaded_signers whose keys are the
+    role's keys are returned too, and count towards the threshold. keys and
+    threshold replace the role's keys and threshold, to load keys that are
+    not in its metadata yet.
     """
-    keys = taf_repo.get_public_keys_of_role(role)
-    threshold = taf_repo.get_role_threshold(role)
-    signers: Dict[str, Signer] = {}
+    if keys is None:
+        keys = taf_repo.get_public_keys_of_role(role)
+    if threshold is None:
+        threshold = taf_repo.get_role_threshold(role)
+    keyids = {key.keyid for key in keys}
+    signers: Dict[str, Signer] = {
+        signer.public_key.keyid: signer
+        for signer in loaded_signers or []
+        if signer.public_key.keyid in keyids
+    }
     used_storages = set()
     used_input = False
 

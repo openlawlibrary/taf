@@ -334,8 +334,13 @@ def load_signers_of_roles(
     roles: List[str],
     keystore: Optional[Union[str, Path]] = None,
 ) -> None:
-    """Load the signers of roles, root first, and add them to the signer cache.
-    If a role's signers can't be loaded, ask for another keystore"""
+    """Load the signers of the roles that don't have a threshold of signers in
+    the signer cache yet, root first, and add them to the cache. Signers that
+    are already in the cache are not loaded again. If a role's signers can't be
+    loaded, ask for another keystore"""
+    roles = [role for role in roles if not auth_repo.check_if_keys_loaded(role)]
+    if not roles:
+        return
     if not keystore:
         keystore_path = find_keystore(auth_repo.path)
     else:
@@ -355,7 +360,11 @@ def _load_signers_or_enter_keystore(
     signers and the keystore they were loaded with"""
     while True:
         try:
-            return load_signers(auth_repo, role, keystore=keystore), keystore
+            loaded_signers = list(auth_repo.signer_cache.get(role, {}).values())
+            signers = load_signers(
+                auth_repo, role, keystore=keystore, loaded_signers=loaded_signers
+            )
+            return signers, keystore
         except SigningError as e:
             message = f"{e} from keystore {keystore.resolve()}" if keystore else str(e)
             entered_keystore = _enter_another_keystore(message)
@@ -425,11 +434,7 @@ def manage_repo_and_signers(
         if load_snapshot_and_timestamp:
             roles_to_load.add("snapshot")
             roles_to_load.add("timestamp")
-        roles_not_loaded = [
-            role for role in roles_to_load if not auth_repo.check_if_keys_loaded(role)
-        ]
-        if roles_not_loaded:
-            load_signers_of_roles(auth_repo, roles_not_loaded, keystore)
+        load_signers_of_roles(auth_repo, list(roles_to_load), keystore)
         yield
         if commit and auth_repo.something_to_commit():
             if not commit_msg and commit_key:
