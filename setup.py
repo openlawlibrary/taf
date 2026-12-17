@@ -1,7 +1,7 @@
 from setuptools import find_packages, setup
 
 PACKAGE_NAME = "taf"
-VERSION = "0.42.3"
+VERSION = "0.42.4"
 AUTHOR = "Open Law Library"
 AUTHOR_EMAIL = "info@openlawlib.org"
 DESCRIPTION = "Implementation of archival authentication"
@@ -59,6 +59,7 @@ kwargs = {
     "zip_safe": False,
     "python_requires": ">=3.10",
     "install_requires": [
+        "attrs>=21.3.0",
         "cattrs>=23.1.2",
         "click==8.*",
         "colorama>=0.3.9",

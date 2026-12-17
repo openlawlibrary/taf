@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+
+- Check attrs classes with mypy and list `attrs` as a dependency ([856])
 - Target branches added by an update are no longer reported as out of sync with the remote ([855])
 - Match exact ref in `get_last_remote_commit` ([855])
 - Match exact ref in `branch_exists` remote lookup ([851])
@@ -43,11 +45,27 @@ and this project adheres to [Semantic Versioning][semver].
 - Use the re-entered PIN after a PIN mismatch ([839])
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
+[856]: https://github.com/openlawlibrary/taf/pull/856
 [855]: https://github.com/openlawlibrary/taf/pull/855
 [851]: https://github.com/openlawlibrary/taf/pull/851
 [842]: https://github.com/openlawlibrary/taf/pull/842
 [839]: https://github.com/openlawlibrary/taf/pull/839
 [838]: https://github.com/openlawlibrary/taf/pull/838
+
+
+## [0.42.4]
+
+### Added
+
+### Changed
+
+### Removed
+
+### Fixed
+
+- Match exact ref in `branch_exists` remote lookup ([851])
+
+[851]: https://github.com/openlawlibrary/taf/pull/851
 
 
 ## [0.42.3]
@@ -2135,7 +2153,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 [keepachangelog]: https://keepachangelog.com/en/1.0.0/
 [semver]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.3...HEAD
+[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.4...HEAD
+[0.42.4]: https://github.com/openlawlibrary/taf/compare/v0.42.3...v0.42.4
 [0.42.3]: https://github.com/openlawlibrary/taf/compare/v0.42.2...v0.42.3
 [0.42.2]: https://github.com/openlawlibrary/taf/compare/v0.42.1...v0.42.2
 [0.42.1]: https://github.com/openlawlibrary/taf/compare/v0.42.0...v0.42.1
