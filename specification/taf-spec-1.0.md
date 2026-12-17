@@ -305,6 +305,10 @@ on every run.
 
 ## 7 Migration from the pre-1.0 layout
 
+> **Provisional.** How a repository moves to 1.0 is still being decided. This section, the
+> migration commit paragraph in [section 8](#8-validation) and the `spec.migration` check may
+> change.
+
 An auth repo moves to 1.0 in one auth commit, the migration commit. Nothing in a data repo's
 history changes.
 
