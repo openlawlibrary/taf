@@ -1433,15 +1433,21 @@ class GitRepository:
                 )
                 time.sleep(delay)
 
-    def fetch_from_disk(self, local_repo_path, branches):
+    def fetch_from_disk(self, local_repo_path, branches, remote="origin"):
         repo = self.pygit_repo
         temp_remote_name = f"temp_{uuid.uuid4().hex[:8]}"
         repo.remotes.create(temp_remote_name, local_repo_path)
-        remote = repo.remotes[temp_remote_name]
-        remote.fetch()
+        temp_remote = repo.remotes[temp_remote_name]
+        temp_remote.fetch()
 
+        has_remote = self.remote_exists(remote)
         for branch in branches:
-            self.create_local_branch_from_remote_tracking(branch, temp_remote_name)
+            if not self.branch_exists(branch, include_remotes=False):
+                self.create_local_branch_from_remote_tracking(branch, temp_remote_name)
+                if has_remote:
+                    # give it <remote>/<branch> and an upstream, like a fresh clone has
+                    self.reset_remote_tracking_branch(branch, remote)
+                    self.set_upstream(branch, remote)
 
         repo.remotes.delete(temp_remote_name)
 
@@ -1582,13 +1588,14 @@ class GitRepository:
             raise FetchException(
                 "Could not fetch the last remote commit. URL not found"
             )
-        last_commit = self._git(
-            "--no-pager ls-remote {} {}", url, branch, log_error=True
-        )
-        if last_commit:
-            last_commit = last_commit.split("\t", 1)[0]
-            # in some cases (e.g. upstream is defined the result might contain a warning line)
-            return Commitish.from_hash(last_commit.split()[-1])
+        ref = f"refs/heads/{branch}"
+        output = self._git("--no-pager ls-remote {} {}", url, ref, log_error=True)
+        # ls-remote also lists refs that only end with the given name, such as
+        # refs/heads/archive/<branch>, so keep the exact match
+        for line in (output or "").splitlines():
+            last_commit, _, line_ref = line.partition("\t")
+            if line_ref.strip() == ref:
+                return Commitish.from_hash(last_commit.strip())
         return None
 
     def get_merge_base(self, branch1: str, branch2: str) -> Optional[Commitish]:
@@ -1630,6 +1637,14 @@ class GitRepository:
                 return remote_tracking
         return None
 
+    def remote_tracking_branch_exists(
+        self, branch_name: str, remote: Optional[str] = "origin"
+    ) -> bool:
+        """Checks if <remote>/<branch_name> exists in this repository."""
+        return (
+            self.pygit_repo.branches.remote.get(f"{remote}/{branch_name}") is not None
+        )
+
     def set_tracking_branch(
         self,
         branch: str,
@@ -1640,9 +1655,15 @@ class GitRepository:
         Set the tracking branch for the specified branch.
         If the branch does not exist, it will be created.
         If the remote is not specified, it will default to 'origin'.
+        Returns None, without trying to set it, if the local branch or
+        <remote>/<branch> is missing.
         """
         if not self.branch_exists(branch):
             self.create_branch(branch)
+        if not self.branch_exists(
+            branch, include_remotes=False
+        ) or not self.remote_tracking_branch_exists(branch, remote):
+            return None
         tracking_branch = f"{remote}/{branch}"
         try:
             self._git(f"branch --set-upstream-to={tracking_branch} {branch}")
@@ -2018,13 +2039,12 @@ class GitRepository:
                 f"Could not update branch {branch} to commit {commit} in bare repository {self.name}."
             )
 
-    def reset_remote_tracking_branch(self, branch_name) -> None:
+    def reset_remote_tracking_branch(self, branch_name, remote="origin") -> None:
         """
-        Set top commit of origing/branch to the top comit of the local branch
-        Used while testing the updater
+        Set top commit of <remote>/branch to the top commit of the local branch
         """
         commit = self.top_commit_of_branch(branch_name)
-        self._git(f"update-ref refs/remotes/origin/{branch_name} {commit}")
+        self._git(f"update-ref refs/remotes/{remote}/{branch_name} {commit}")
 
     def reset_to_head(self) -> None:
         if self.head_commit() is None:
@@ -2058,14 +2078,14 @@ class GitRepository:
             reraise_error=True,
         )
 
-    def set_upstream(self, branch_name: str) -> None:
+    def set_upstream(self, branch_name: str, remote: str = "origin") -> None:
         repo = self.pygit_repo
         try:
-            repo.resolve_refish(f"origin/{branch_name}")
+            repo.resolve_refish(f"{remote}/{branch_name}")
         except KeyError:
             return
 
-        self._git("branch -u origin/{} {}", branch_name, branch_name)
+        self._git("branch -u {}/{} {}", remote, branch_name, branch_name)
 
     def something_to_commit(self, path: Optional[str] = None) -> bool:
         """Checks if there are any uncommitted changes, in path if it is given"""
@@ -2121,11 +2141,10 @@ class GitRepository:
                 message="Branch not specified and default branch could not be determined",
             )
 
-        tracking_branch = self.get_tracking_branch(branch_name, strip_remote=True)
-        if not tracking_branch and not add_tracking_branch:
-            return False
-        else:
-            tracking_branch = self.set_tracking_branch(branch_name, strip_remote=True)
+        if not self.get_tracking_branch(branch_name):
+            if not add_tracking_branch:
+                return False
+            self.set_tracking_branch(branch_name)
         try:
             local_commit = self.top_commit_of_branch(branch_name)
         except GitError as e:
@@ -2134,7 +2153,7 @@ class GitRepository:
             local_commit = None
 
         for url in urls:
-            remote_commit = self.get_last_remote_commit(url, tracking_branch)
+            remote_commit = self.get_last_remote_commit(url, branch_name)
             if remote_commit is not None:
                 break
 
