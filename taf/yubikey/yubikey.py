@@ -791,13 +791,15 @@ def _read_and_check_yubikeys(
             f"All YubiKeys inserted were already loaded for role='{role}'."
         )
 
-    if invalid_keys:
+    if invalid_keys and retrying:
         taf_logger.log(
             "NOTICE",
             f"YubiKey(s) with serial(s) {', '.join(str(s) for s in invalid_keys)} "
-            f"do not hold a signing key for role '{role}' and were skipped for this "
-            "role - they may still be used to sign other roles in this run.",
+            f"do not hold a signing key for role '{role}' and were skipped.",
         )
+    elif invalid_keys and taf_repo is not None:
+        # they may hold keys of a role that is loaded later
+        taf_repo.yubikey_store.add_skipped_serials(invalid_keys)
 
     return yubikeys
 

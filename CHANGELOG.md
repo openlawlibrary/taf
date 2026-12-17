@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning][semver].
 ### Fixed
 
 - Fix `taf roles rotate-key`
+- Report an inserted YubiKey as skipped once per command, not for every role it does not sign
 - Match exact ref in `branch_exists` remote lookup ([851])
 - Merge auth commits when updating with `no_targets` ([842])
 - Make generated private keys readable only by their owner ([839])

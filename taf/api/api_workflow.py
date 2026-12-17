@@ -199,7 +199,18 @@ def _setup_auth_repo_and_signers(
             )
             auth_repo.add_signers_to_cache({role: signers})
 
+    _log_unused_yubikeys(auth_repo)
     return auth_repo
+
+
+def _log_unused_yubikeys(auth_repo: AuthenticationRepository) -> None:
+    unused_serials = auth_repo.yubikey_store.get_unused_serials()
+    if unused_serials:
+        taf_logger.log(
+            "NOTICE",
+            f"YubiKey(s) with serial(s) {', '.join(str(s) for s in unused_serials)} "
+            "do not hold a signing key of any of the loaded roles and were not used.",
+        )
 
 
 def _resolve_key_id_pins(
@@ -436,6 +447,7 @@ def manage_repo_and_signers(
             roles_to_load.add("timestamp")
         load_signers_of_roles(auth_repo, list(roles_to_load), keystore)
         yield
+        _log_unused_yubikeys(auth_repo)
         if commit and auth_repo.something_to_commit():
             if not commit_msg and commit_key:
                 commit_msg = git_commit_message(commit_key)
