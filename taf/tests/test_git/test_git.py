@@ -1006,6 +1006,14 @@ def test_safely_get_json(repository: GitRepository):
     assert "test2" in file2
 
 
+def test_get_json_where_duplicate_key_expect_error(repository: GitRepository):
+    (repository.path / "test.json").write_text('{"commit": "a", "commit": "b"}')
+    commit = repository.commit("test")
+    with pytest.raises(json.JSONDecodeError):
+        repository.get_json(commit, "test.json")
+    assert repository.safely_get_json(commit, "test.json") is None
+
+
 def test_top_commit_of_branch(repository: GitRepository):
     branch = "new-branch"
     repository.create_and_checkout_branch(branch)

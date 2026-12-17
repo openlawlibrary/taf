@@ -34,6 +34,7 @@ import taf.repositoriesdb as repositoriesdb
 from taf.log import taf_logger
 from taf.auth_repo import AuthenticationRepository
 from taf.yubikey.yubikey_manager import PinManager
+from taf.utils import parse_strict_json
 
 
 @check_if_clean_and_synced
@@ -672,7 +673,7 @@ def update_target_repos_from_repositories_json(
         library_dir = str(repo_path.parent.parent)
 
     auth_repo_targets_dir = repo_path / TARGETS_DIRECTORY_NAME
-    repositories_json = json.loads(
+    repositories_json = parse_strict_json(
         Path(auth_repo_targets_dir / "repositories.json").read_text()
     )
     for repo_name in repositories_json.get("repositories"):
