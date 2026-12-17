@@ -94,6 +94,39 @@ def test_read_and_check_yubikeys_skips_unauthorized_device_for_delegated_role(
     assert all(entry[1] == delegated_role_device.serial for entry in result)
 
 
+def test_read_and_check_yubikeys_loads_other_key_of_device_loaded_for_role(
+    delegated_role_device,
+    keystore_delegations,
+    create_delegated_auth_repo,
+):
+    taf_repo = create_delegated_auth_repo()
+    role1_key, role2_key = (
+        create_signer_from_keystore_file(
+            keystore_delegations, key_name, DEFAULT_RSA_SIGNATURE_SCHEME
+        ).public_key
+        for key_name in ("delegated_role1", "delegated_role2")
+    )
+
+    def read(keys=None):
+        return yk._read_and_check_yubikeys(
+            role="delegated_role",
+            taf_repo=taf_repo,
+            pin_manager=pin_manager_for(delegated_role_device),
+            pin_confirm=False,
+            pin_repeat=False,
+            prompt_message=None,
+            key_names=["delegated_role1", "delegated_role2"],
+            retrying=False,
+            hide_already_loaded_message=True,
+            hide_threshold_message=True,
+            key_id_pins=None,
+            keys=keys,
+        )
+
+    assert [entry[0].keyid for entry in read(keys=[role2_key])] == [role2_key.keyid]
+    assert [entry[0].keyid for entry in read()] == [role1_key.keyid]
+
+
 @pytest.mark.parametrize("authorized_inserted_first", [True, False])
 def test_sign_delegated_role_with_unauthorized_yubikey_inserted(
     delegated_role_device,

@@ -26,12 +26,15 @@ def load_signers(
     key_id_pins: Optional[Dict] = None,
     use_yubikeys_to_sign: bool = False,
     loaded_signers: Optional[List[Signer]] = None,
+    ask_to_load_more: bool = False,
 ) -> List[Signer]:
     """
     Load role's signing keys. Make sure that at least the threshold of keys was
     loaded, but allow loading more keys (so that a metadata file can be signed
     by all of the role's keys if the user wants that). Keys of loaded_signers
-    are not loaded again and count towards the threshold
+    are not loaded again and count towards the threshold. If ask_to_load_more
+    is True, the user is asked whether to load more keys as soon as the
+    threshold is reached
     """
     taf_repo.add_default_names_of_role(role)
     return load_role_signers(
@@ -40,6 +43,7 @@ def load_signers(
         _get_storages(taf_repo, keystore, key_id_pins=key_id_pins),
         ask_before_input=not use_yubikeys_to_sign,
         loaded_signers=loaded_signers,
+        ask_to_load_more=ask_to_load_more,
     )
 
 
@@ -103,12 +107,14 @@ def load_role_signers(
     loaded_signers: Optional[List[Signer]] = None,
     keys: Optional[List[SSlibKey]] = None,
     threshold: Optional[int] = None,
+    ask_to_load_more: bool = False,
 ) -> List[Signer]:
     """
     Load signers of a role, trying the storages in order of their priority.
     Storages that need no input load every key they can. The others are used
     until the threshold of signers is reached, and after that only if the user
-    wants to load more keys. Before the first storage that needs a device is
+    wants to load more keys. They are asked that once a storage that needs input
+    was used, or right away if ask_to_load_more is True. Before the first storage that needs a device is
     used, the user is asked if they want to sign with it, unless
     ask_before_input is False. Those of loaded_signers whose keys are the
     role's keys are returned too, and count towards the threshold. keys and
@@ -136,7 +142,9 @@ def load_role_signers(
             threshold_reached = len(signers) >= threshold
             if storage.input_needed != InputNeeded.NONE and threshold_reached:
                 if not _load_more_keys(
-                    taf_repo, role, used_input or not ask_before_input
+                    taf_repo,
+                    role,
+                    used_input or not ask_before_input or ask_to_load_more,
                 ):
                     return list(signers.values())
             if (

@@ -503,8 +503,9 @@ def rotate_signing_key(
     scheme: Optional[str] = None,
 ) -> None:
     """
-    Rotate signing key. Add the new key to one or more roles, sign these roles again
-    by updating their expiration dates, including the new key's signature, then revoke the old key.
+    Rotate signing key. Add the new key to one or more roles, revoke the old key, then sign
+    these roles again by updating their expiration dates. The user is asked whether to sign
+    them with more keys than their threshold.
     Nothing is written if a step fails, e.g. if the new key's signer can't be loaded.
     Update root metadata if one or more roles is one of the main TUF roles,
     parent target role if one of the roles is a delegated target role and timestamp and snapshot in any case.
@@ -579,15 +580,15 @@ def rotate_signing_key(
             ]
         )
 
-        # loaded after the new key was added, so that the new key counts towards
-        # the roles' thresholds and the old key is not needed
         auth_repo.add_signers_to_cache({role: [new_signer] for role in roles})
-        load_signers_of_roles(auth_repo, roles, keystore)
+        auth_repo.revoke_metadata_key(key_id=key_id, roles=roles)
+
+        # loaded after the old key was revoked, so that the new key counts
+        # towards the roles' thresholds and the old key is not needed
+        load_signers_of_roles(auth_repo, roles, keystore, ask_to_load_more=True)
 
         for role in roles:
             auth_repo.set_metadata_expiration_date(role)
-
-        auth_repo.revoke_metadata_key(key_id=key_id, roles=roles)
 
         auth_repo.remove_from_open_metadata(["snapshot", "timestamp"])
         auth_repo.update_snapshot_and_timestamp()

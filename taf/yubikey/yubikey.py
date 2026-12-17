@@ -732,58 +732,60 @@ def _read_and_check_yubikeys(
     all_loaded = True
 
     for index, serial_num in enumerate(serials):
-        if not taf_repo.yubikey_store.is_loaded_for_role(serial_num, role):
+        # a device can hold more than one key valid for this role (one
+        # per slot) - collect them all instead of stopping at the first
+        # match. SIGNATURE is checked first to match prior behavior.
+        device_keys = get_piv_public_keys_tuf(
+            serial=serial_num, taf_repo=taf_repo, known_keys=keys
+        ).get(serial_num, {})
+        ordered_slots = [SLOT.SIGNATURE] + [
+            s for s in device_keys if s != SLOT.SIGNATURE
+        ]
+        found_valid_key = False
+        for candidate_slot in ordered_slots:
+            public_key = device_keys.get(candidate_slot)
+            if public_key is None:
+                continue
+            if keys is not None:
+                if public_key.keyid not in {key.keyid for key in keys}:
+                    continue
+            elif not (
+                role is None
+                or taf_repo is None
+                or taf_repo.is_valid_metadata_yubikey(role, public_key)
+            ):
+                continue
+            found_valid_key = True
+            if role in taf_repo.yubikey_store.get_roles_of_key(serial_num, public_key):
+                continue
             all_loaded = False
-            # a device can hold more than one key valid for this role (one
-            # per slot) - collect them all instead of stopping at the first
-            # match. SIGNATURE is checked first to match prior behavior.
-            device_keys = get_piv_public_keys_tuf(
-                serial=serial_num, taf_repo=taf_repo, known_keys=keys
-            ).get(serial_num, {})
-            ordered_slots = [SLOT.SIGNATURE] + [
-                s for s in device_keys if s != SLOT.SIGNATURE
-            ]
-            found_valid_key = False
-            for candidate_slot in ordered_slots:
-                public_key = device_keys.get(candidate_slot)
-                if public_key is None:
-                    continue
-                if keys is not None:
-                    if public_key.keyid not in {key.keyid for key in keys}:
-                        continue
-                elif not (
-                    role is None
-                    or taf_repo is None
-                    or taf_repo.is_valid_metadata_yubikey(role, public_key)
-                ):
-                    continue
-                slot = candidate_slot
-                found_valid_key = True
+            slot = candidate_slot
 
-                key_name = (
-                    taf_repo.keys_name_mappings.get(public_key.keyid)
-                    or f"{serial_num}-{slot.name}"
-                )
-                taf_logger.debug(
-                    f"Potential YubiKey with serial={serial_num}, associated key_name='{key_name}', slot={slot}."
-                )
-                _load_device_key(
-                    pin_manager,
-                    taf_repo,
-                    serial_num,
-                    public_key,
-                    key_name,
-                    role,
-                    slot,
-                    pin_confirm,
-                    pin_repeat,
-                    key_id_pins,
-                )
-                yubikeys.append((public_key, serial_num, key_name, slot))
+            key_name = (
+                taf_repo.keys_name_mappings.get(public_key.keyid)
+                or f"{serial_num}-{slot.name}"
+            )
+            taf_logger.debug(
+                f"Potential YubiKey with serial={serial_num}, associated key_name='{key_name}', slot={slot}."
+            )
+            _load_device_key(
+                pin_manager,
+                taf_repo,
+                serial_num,
+                public_key,
+                key_name,
+                role,
+                slot,
+                pin_confirm,
+                pin_repeat,
+                key_id_pins,
+            )
+            yubikeys.append((public_key, serial_num, key_name, slot))
 
-            if not found_valid_key:
-                invalid_keys.append(serial_num)
-                taf_logger.debug(f"Serial={serial_num} not valid for role='{role}'.")
+        if not found_valid_key:
+            all_loaded = False
+            invalid_keys.append(serial_num)
+            taf_logger.debug(f"Serial={serial_num} not valid for role='{role}'.")
 
     if not hide_already_loaded_message and all_loaded:
         print("All inserted YubiKeys already loaded")

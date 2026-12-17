@@ -56,6 +56,7 @@ def test_rotate_signing_key_of_role(
     assert old_keyid not in keyids
     assert new_keyid in keyids
     assert len(keyids) == len(old_keyids)
+    assert old_keyid not in auth_repo.open(role).signatures
     assert len(auth_repo.list_pygit_commits()) == initial_commits_num + 1
     validate_repository(repo_path)
 

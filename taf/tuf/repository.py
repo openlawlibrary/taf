@@ -572,7 +572,10 @@ class MetadataRepository(Repository):
             md.signed.version += 1
 
         md.signatures.clear()
-        for signer in self.signer_cache[role].values():
+        signers = list(self.signer_cache[role].values())
+        if role == Root.type:
+            signers = self._get_root_signers(md, signers)
+        for signer in signers:
             md.sign(signer, append=True)
 
         fname = f"{role}.json"
@@ -601,6 +604,33 @@ class MetadataRepository(Repository):
                 self.metadata_path / f"{md.signed.version}.{fname}",
                 serializer=self.serializer,
             )
+
+    def _get_root_signers(self, md: Metadata, signers: List) -> List:
+        """Return the signers of the new root's keys, and of only as many of the
+        previous root version's other keys as its threshold needs"""
+        if md.signed.version == 1:
+            return signers
+        try:
+            previous_root = self.open(f"{md.signed.version - 1}.{Root.type}").signed
+        except TAFError:
+            return signers
+        previous_keyids = set(previous_root.roles[Root.type].keyids)
+        previous_threshold = previous_root.roles[Root.type].threshold
+        keyids = set(md.signed.roles[Root.type].keyids)
+        root_signers = [s for s in signers if s.public_key.keyid in keyids]
+        signed_by_previous = sum(
+            s.public_key.keyid in previous_keyids for s in root_signers
+        )
+        for signer in signers:
+            if signed_by_previous >= previous_threshold:
+                break
+            if (
+                signer.public_key.keyid not in keyids
+                and signer.public_key.keyid in previous_keyids
+            ):
+                root_signers.append(signer)
+                signed_by_previous += 1
+        return root_signers
 
     def create(
         self,
@@ -1735,6 +1765,11 @@ class MetadataRepository(Repository):
                     for role in roles_of_parent:
                         parent_role.revoke_key(keyid=key_id, role=role)
                         removed_from_roles.append(role)
+
+        # the next root version may still have to be signed by the revoked key
+        for role in removed_from_roles:
+            if role != Root.type:
+                self.signer_cache.get(role, {}).pop(key_id, None)
 
         return removed_from_roles, not_added_roles, less_than_threshold_roles
 

@@ -344,12 +344,16 @@ def load_signers_of_roles(
     auth_repo: AuthenticationRepository,
     roles: List[str],
     keystore: Optional[Union[str, Path]] = None,
+    ask_to_load_more: bool = False,
 ) -> None:
     """Load the signers of the roles that don't have a threshold of signers in
     the signer cache yet, root first, and add them to the cache. Signers that
     are already in the cache are not loaded again. If a role's signers can't be
-    loaded, ask for another keystore"""
-    roles = [role for role in roles if not auth_repo.check_if_keys_loaded(role)]
+    loaded, ask for another keystore. If ask_to_load_more is True, all roles are
+    loaded and the user is asked whether to load more keys of a role as soon as
+    its threshold is reached"""
+    if not ask_to_load_more:
+        roles = [role for role in roles if not auth_repo.check_if_keys_loaded(role)]
     if not roles:
         return
     if not keystore:
@@ -358,13 +362,16 @@ def load_signers_of_roles(
         keystore_path = _checked_keystore(Path(keystore))
     for role in sorted(roles, key=role_priority):
         signers, keystore_path = _load_signers_or_enter_keystore(
-            auth_repo, role, keystore_path
+            auth_repo, role, keystore_path, ask_to_load_more
         )
         auth_repo.add_signers_to_cache({role: signers})
 
 
 def _load_signers_or_enter_keystore(
-    auth_repo: AuthenticationRepository, role: str, keystore: Optional[Path]
+    auth_repo: AuthenticationRepository,
+    role: str,
+    keystore: Optional[Path],
+    ask_to_load_more: bool = False,
 ) -> Tuple[List, Optional[Path]]:
     """Load the signers of role. If they can't be loaded, ask for another
     keystore, see _enter_another_keystore, until the user says no. Return the
@@ -373,7 +380,11 @@ def _load_signers_or_enter_keystore(
         try:
             loaded_signers = list(auth_repo.signer_cache.get(role, {}).values())
             signers = load_signers(
-                auth_repo, role, keystore=keystore, loaded_signers=loaded_signers
+                auth_repo,
+                role,
+                keystore=keystore,
+                loaded_signers=loaded_signers,
+                ask_to_load_more=ask_to_load_more,
             )
             return signers, keystore
         except SigningError as e:
