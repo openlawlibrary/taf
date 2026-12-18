@@ -32,7 +32,7 @@ from taf.exceptions import (
     PygitError,
 )
 from taf.log import NOTICE, taf_logger
-from taf.utils import format_command_args, run
+from taf.utils import format_command_args, parse_strict_json, run
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 _PyGitRepositoryClass: Any = None
@@ -1320,7 +1320,7 @@ class GitRepository:
     ) -> Optional[Dict]:
         s = self.get_file(commit, path, raw=raw)
         if s and isinstance(s, str):
-            return json.loads(s)
+            return parse_strict_json(s)
         return None
 
     def get_file(

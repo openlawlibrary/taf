@@ -6,6 +6,7 @@ import hashlib
 import datetime
 import time
 import json
+import math
 import os
 import shlex
 import stat
@@ -118,6 +119,41 @@ def get_pin_for(name, confirm=True, repeat=True):
             else:
                 raise PINMissmatchError(err_msg)
     return pin
+
+
+def parse_strict_json(text: str):
+    """Parse JSON, refusing duplicate keys, NaN, Infinity and numbers too large for a
+    float, which other JSON readers reject or read differently. Raises
+    json.JSONDecodeError."""
+
+    def _object(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"duplicate key {key!r}")
+            obj[key] = value
+        return obj
+
+    def _constant(name):
+        raise ValueError(f"{name} is not valid JSON")
+
+    def _float(number):
+        value = float(number)
+        if math.isinf(value):
+            raise ValueError(f"{number} is too large for a float")
+        return value
+
+    try:
+        return json.loads(
+            text,
+            object_pairs_hook=_object,
+            parse_constant=_constant,
+            parse_float=_float,
+        )
+    except json.JSONDecodeError:
+        raise
+    except ValueError as e:
+        raise json.JSONDecodeError(str(e), text, 0) from e
 
 
 def extract_json_objects_from_trusted_stdout(text, decoder=JSONDecoder()):
