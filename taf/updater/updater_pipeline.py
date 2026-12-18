@@ -2757,7 +2757,7 @@ def _update_tuf_current_revision(git_fetcher, updater, auth_repo_name):
                 target_filepath, raw=True, max_length=targetinfo.length
             )
             targetinfo.verify_length_and_hashes(target_data)
-            _check_target_file(target_filepath, target_data)
+            _check_spec_version(target_filepath, target_data)
 
             taf_logger.debug(
                 f"{auth_repo_name}: Successfully validated target file {target_filepath} at {current_commit}"
@@ -2783,7 +2783,7 @@ def _update_tuf_current_revision(git_fetcher, updater, auth_repo_name):
         )
 
 
-def _check_target_file(target_filepath: str, target_data: bytes) -> None:
+def _check_spec_version(target_filepath: str, target_data: bytes) -> None:
     """
     Raise if the target file is info.json and declares a taf spec version. This
     updater only reads the layout that predates spec versions.
