@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- List unauthenticated target commits as commit strings in the update output, so lifecycle scripts can run again ([860])
+- Target branches added by an update are no longer reported as out of sync with the remote ([855])
+- Match exact ref in `get_last_remote_commit` ([855])
+
+[860]: https://github.com/openlawlibrary/taf/pull/860
+[855]: https://github.com/openlawlibrary/taf/pull/855
 
 ## [0.42.4]
 
@@ -26,11 +32,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
-- Target branches added by an update are no longer reported as out of sync with the remote ([855])
-- Match exact ref in `get_last_remote_commit` ([855])
 - Match exact ref in `branch_exists` remote lookup ([851])
 
-[855]: https://github.com/openlawlibrary/taf/pull/855
 [851]: https://github.com/openlawlibrary/taf/pull/851
 
 
