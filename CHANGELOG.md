@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
-
+- List unauthenticated target commits as commit strings in the update output, so lifecycle scripts can run again ([860])
 - Check attrs classes with mypy and list `attrs` as a dependency ([856])
 - Target branches added by an update are no longer reported as out of sync with the remote ([855])
 - Match exact ref in `get_last_remote_commit` ([855])
@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Use the re-entered PIN after a PIN mismatch ([839])
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
+[860]: https://github.com/openlawlibrary/taf/pull/860
 [857]: https://github.com/openlawlibrary/taf/pull/857
 [856]: https://github.com/openlawlibrary/taf/pull/856
 [855]: https://github.com/openlawlibrary/taf/pull/855
