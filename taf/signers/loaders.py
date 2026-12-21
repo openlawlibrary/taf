@@ -54,8 +54,9 @@ def load_signer_of_new_key(
     keystore: Optional[str] = None,
 ) -> Signer:
     """
-    Load the signer of a key that is not one of the roles' keys yet. A keystore
-    file of the key has to be named after the first of the roles
+    Load the signer of a key that is not one of the roles' keys yet. Storages
+    that need no input, like keystore files, are tried for each of the roles
+    before the user is asked for anything
     """
     key_name = taf_repo.keys_name_mappings.get(key.keyid, key.keyid)
     storages = _get_storages(
@@ -63,13 +64,19 @@ def load_signer_of_new_key(
         keystore,
         prompt_message=f"Please insert the YubiKey with the new signing key {key_name} and press ENTER",
     )
-    try:
-        signers = load_role_signers(
-            taf_repo, roles[0], storages, keys=[key], threshold=1
-        )
-    except SigningError:
-        raise SigningError(f"Cannot load the new key {key_name}")
-    return signers[0]
+    storages_without_input = [
+        storage for storage in storages if storage.input_needed == InputNeeded.NONE
+    ]
+    attempts = [(role, storages_without_input) for role in roles]
+    attempts.append((roles[0], storages))
+    for role, role_storages in attempts:
+        try:
+            return load_role_signers(
+                taf_repo, role, role_storages, keys=[key], threshold=1
+            )[0]
+        except SigningError:
+            continue
+    raise SigningError(f"Cannot load the new key {key_name}")
 
 
 def _get_storages(
@@ -174,6 +181,18 @@ def load_role_signers(
     if len(signers) < threshold:
         raise SigningError(f"Cannot load keys of role {role}")
     return list(signers.values())
+
+
+def log_unused_yubikeys(taf_repo: AuthenticationRepository) -> None:
+    """Log the inserted YubiKeys that did not hold a key of any of the loaded
+    roles"""
+    unused_serials = taf_repo.yubikey_store.get_unused_serials()
+    if unused_serials:
+        taf_logger.log(
+            "NOTICE",
+            f"YubiKey(s) with serial(s) {', '.join(str(s) for s in unused_serials)} "
+            "do not hold a signing key of any of the loaded roles and were not used.",
+        )
 
 
 def _load_more_keys(taf_repo, role: str, may_ask: bool) -> bool:

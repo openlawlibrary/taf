@@ -22,7 +22,7 @@ from taf.exceptions import (
     TAFError,
 )
 from taf.signers.keystore import check_keystore_has_keys
-from taf.signers.loaders import load_signers
+from taf.signers.loaders import load_signers, log_unused_yubikeys
 from taf.messages import git_commit_message
 from taf.constants import METADATA_DIRECTORY_NAME
 from taf.log import taf_logger
@@ -199,18 +199,8 @@ def _setup_auth_repo_and_signers(
             )
             auth_repo.add_signers_to_cache({role: signers})
 
-    _log_unused_yubikeys(auth_repo)
+    log_unused_yubikeys(auth_repo)
     return auth_repo
-
-
-def _log_unused_yubikeys(auth_repo: AuthenticationRepository) -> None:
-    unused_serials = auth_repo.yubikey_store.get_unused_serials()
-    if unused_serials:
-        taf_logger.log(
-            "NOTICE",
-            f"YubiKey(s) with serial(s) {', '.join(str(s) for s in unused_serials)} "
-            "do not hold a signing key of any of the loaded roles and were not used.",
-        )
 
 
 def _resolve_key_id_pins(
@@ -345,17 +335,18 @@ def load_signers_of_roles(
     roles: List[str],
     keystore: Optional[Union[str, Path]] = None,
     ask_to_load_more: bool = False,
-) -> None:
+) -> Optional[Union[str, Path]]:
     """Load the signers of the roles that don't have a threshold of signers in
     the signer cache yet, root first, and add them to the cache. Signers that
     are already in the cache are not loaded again. If a role's signers can't be
     loaded, ask for another keystore. If ask_to_load_more is True, all roles are
     loaded and the user is asked whether to load more keys of a role as soon as
-    its threshold is reached"""
+    its threshold is reached. Return the keystore that was used last, which is
+    the one the user entered if they entered one"""
     if not ask_to_load_more:
         roles = [role for role in roles if not auth_repo.check_if_keys_loaded(role)]
     if not roles:
-        return
+        return keystore
     if not keystore:
         keystore_path = find_keystore(auth_repo.path)
     else:
@@ -365,6 +356,7 @@ def load_signers_of_roles(
             auth_repo, role, keystore_path, ask_to_load_more
         )
         auth_repo.add_signers_to_cache({role: signers})
+    return keystore_path
 
 
 def _load_signers_or_enter_keystore(
@@ -458,7 +450,7 @@ def manage_repo_and_signers(
             roles_to_load.add("timestamp")
         load_signers_of_roles(auth_repo, list(roles_to_load), keystore)
         yield
-        _log_unused_yubikeys(auth_repo)
+        log_unused_yubikeys(auth_repo)
         if commit and auth_repo.something_to_commit():
             if not commit_msg and commit_key:
                 commit_msg = git_commit_message(commit_key)

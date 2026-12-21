@@ -27,6 +27,7 @@
 - Use the committed test data instead of creating it in the test: keystores in
   `taf/tests/data/keystores/`, keys descriptions in
   `taf/tests/data/repository_description_inputs/`.
+- Create test data where the tests already store similar data, not in `tmp_path`.
 - If setup is needed by more than one test, put it in a fixture or helper in the
   nearest `conftest.py` that covers those tests. Don't copy low-level setup
   (creating repositories, writing or signing metadata) into each test.

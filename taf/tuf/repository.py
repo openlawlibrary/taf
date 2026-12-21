@@ -115,6 +115,10 @@ class EmptyDelegations(Delegations):
         return res_dict
 
 
+def _have_same_root_keys(root: Root, other_root: Root) -> bool:
+    return set(root.roles[Root.type].keyids) == set(other_root.roles[Root.type].keyids)
+
+
 def get_role_metadata_path(role: str) -> str:
     """
     Arguments:
@@ -606,13 +610,17 @@ class MetadataRepository(Repository):
             )
 
     def _get_root_signers(self, md: Metadata, signers: List) -> List:
-        """Return the signers of the new root's keys, and of only as many of the
-        previous root version's other keys as its threshold needs"""
+        """A new root version has to be signed by a threshold of the previous
+        version's root keys, as well as by a threshold of its own. Return the
+        signers of the new version's root keys, and of only as many of the
+        previous version's other keys as its threshold needs"""
         if md.signed.version == 1:
             return signers
         try:
             previous_root = self.open(f"{md.signed.version - 1}.{Root.type}").signed
         except TAFError:
+            return signers
+        if _have_same_root_keys(previous_root, md.signed):
             return signers
         previous_keyids = set(previous_root.roles[Root.type].keyids)
         previous_threshold = previous_root.roles[Root.type].threshold
@@ -1766,7 +1774,8 @@ class MetadataRepository(Repository):
                         parent_role.revoke_key(keyid=key_id, role=role)
                         removed_from_roles.append(role)
 
-        # the next root version may still have to be signed by the revoked key
+        # a revoked key no longer signs the role, except root, whose next
+        # version may need it to meet the previous version's threshold
         for role in removed_from_roles:
             if role != Root.type:
                 self.signer_cache.get(role, {}).pop(key_id, None)

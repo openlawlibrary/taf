@@ -530,18 +530,12 @@ def rotate_signing_key(
 
     pub_key = _load_pub_key_from_file(pub_key_path, scheme)
     auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
+    roles_given = bool(roles)
     if not roles:
-        roles_of_key = sorted(
+        roles = sorted(
             auth_repo.find_keysid_roles([key_id], check_threshold=False),
             key=role_priority,
         )
-        if len(roles_of_key) > 1 and not click.confirm(
-            f"Key {key_id} is a signing key of roles {', '.join(roles_of_key)} "
-            "and will be rotated in all of them. To rotate it only in some of "
-            "these roles, answer no and run the command again with --role. Proceed?"
-        ):
-            return
-        roles = roles_of_key
     if not roles:
         raise TAFError("Key not used to sign any role")
     roles_without_old_key = [
@@ -553,24 +547,46 @@ def rotate_signing_key(
         raise TAFError(
             f"Old key is not a signing key of role(s) {', '.join(roles_without_old_key)}"
         )
+    roles_with_new_key = [
+        role for role in roles if auth_repo.is_valid_metadata_key(role, pub_key)
+    ]
+    if roles_with_new_key:
+        raise TAFError(
+            f"New key is already a signing key of role(s) {', '.join(roles_with_new_key)}"
+        )
+    if (
+        not roles_given
+        and len(roles) > 1
+        and not click.confirm(
+            f"Key {key_id} is a signing key of roles {', '.join(roles)} "
+            "and will be rotated in all of them. To rotate it only in some of "
+            "these roles, answer no and run the command again with --role. Proceed?"
+        )
+    ):
+        return
     new_signer = load_signer_of_new_key(auth_repo, roles, pub_key, keystore)
 
     with manage_repo_and_signers(
         auth_repo,
         roles=roles,
         keystore=keystore,
-        load_snapshot_and_timestamp=True,
-        load_parents=True,
+        load_snapshot_and_timestamp=False,
+        load_parents=False,
         load_roles=False,
         commit=commit,
         push=push,
         commit_msg=commit_msg,
     ):
-        added_keys, _, invalid_keys = auth_repo.add_metadata_keys(
+        # loaded here so that a keystore the user enters is used for the
+        # roles' signers too
+        keystore_path = load_signers_of_roles(
+            auth_repo,
+            [*auth_repo.find_parents_of_roles(roles), "snapshot", "timestamp"],
+            keystore,
+        )
+        added_keys, _, _ = auth_repo.add_metadata_keys(
             {role: [pub_key] for role in roles}
         )
-        if invalid_keys:
-            raise TAFError(f"Key is invalid for role(s) {', '.join(invalid_keys)}")
         # give each metadata file only one new version
         auth_repo.add_to_open_metadata(
             [
@@ -585,7 +601,7 @@ def rotate_signing_key(
 
         # loaded after the old key was revoked, so that the new key counts
         # towards the roles' thresholds and the old key is not needed
-        load_signers_of_roles(auth_repo, roles, keystore, ask_to_load_more=True)
+        load_signers_of_roles(auth_repo, roles, keystore_path, ask_to_load_more=True)
 
         for role in roles:
             auth_repo.set_metadata_expiration_date(role)
