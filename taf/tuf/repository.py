@@ -1710,6 +1710,24 @@ class MetadataRepository(Repository):
                 targets.targets.pop(path, None)
         return targets
 
+    def move_metadata_key(self, key_id: str, positions: Dict[str, int]) -> None:
+        """Move a key to the given position among the keys of each role. Keys
+        without a name in the metadata are named after their position"""
+        roles_by_parents = defaultdict(list)
+        for role in positions:
+            parent = self.find_role_containing_key_of_role(role)
+            roles_by_parents[parent].append(role)
+
+        for parent, roles_of_parent in roles_by_parents.items():
+            with self.edit(parent) as parent_obj:
+                for role in roles_of_parent:
+                    if parent == Root.type:
+                        keyids = parent_obj.roles[role].keyids
+                    else:
+                        keyids = parent_obj.delegations.roles[role].keyids
+                    keyids.remove(key_id)
+                    keyids.insert(positions[role], key_id)
+
     def revoke_metadata_key(self, key_id: str, roles: Optional[List[str]] = None):
         """Remove metadata key of the provided role without updating timestamp and snapshot.
 

@@ -584,6 +584,9 @@ def rotate_signing_key(
             [*auth_repo.find_parents_of_roles(roles), "snapshot", "timestamp"],
             keystore,
         )
+        old_key_positions = {
+            role: auth_repo.get_keyids_of_role(role).index(key_id) for role in roles
+        }
         added_keys, _, _ = auth_repo.add_metadata_keys(
             {role: [pub_key] for role in roles}
         )
@@ -598,6 +601,9 @@ def rotate_signing_key(
 
         auth_repo.add_signers_to_cache({role: [new_signer] for role in roles})
         auth_repo.revoke_metadata_key(key_id=key_id, roles=roles)
+        # so that the other keys keep their positions, which unnamed keys
+        # are named after
+        auth_repo.move_metadata_key(pub_key.keyid, old_key_positions)
 
         # loaded after the old key was revoked, so that the new key counts
         # towards the roles' thresholds and the old key is not needed
