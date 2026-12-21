@@ -118,7 +118,8 @@ def load_role_signers(
 ) -> List[Signer]:
     """
     Load signers of a role, trying the storages in order of their priority.
-    Storages that need no input load every key they can. The others are used
+    Storages that need no input or only a secret, like inserted YubiKeys, load
+    every key they can. Storages that need a device to be inserted are used
     until the threshold of signers is reached, and after that only if the user
     wants to load more keys. They are asked that once a storage that needs input
     was used, or right away if ask_to_load_more is True. Before the first storage that needs a device is
@@ -147,7 +148,7 @@ def load_role_signers(
     for storage in sorted(storages, key=lambda storage: storage.priority):
         while _missing_keys():
             threshold_reached = len(signers) >= threshold
-            if storage.input_needed != InputNeeded.NONE and threshold_reached:
+            if storage.input_needed == InputNeeded.DEVICE and threshold_reached:
                 if not _load_more_keys(
                     taf_repo,
                     role,

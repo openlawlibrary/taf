@@ -12,6 +12,8 @@ from taf.tests.tuf.test_keys.conftest import (
     write_target,
 )
 from taf.signers.keystore import create_signer_from_keystore_file
+from taf.signers.loaders import load_role_signers
+from taf.signers.yubikey import YubiKeyStorage
 import taf.yubikey.yubikey as yk
 from taf.constants import DEFAULT_RSA_SIGNATURE_SCHEME
 
@@ -193,3 +195,31 @@ def test_sign_two_delegated_roles_each_with_its_own_yubikey_in_one_command(
     delegated_md.verify_delegate("inner_role", inner_md)
     assert delegated_md.signed.version > versions_before["delegated_role"]
     assert inner_md.signed.version > versions_before["inner_role"]
+
+
+def test_load_role_signers_loads_inserted_yubikey_after_threshold_without_asking(
+    make_fake_yubikey,
+    keystore_delegations,
+    create_delegated_auth_repo,
+    block_reprompt,
+):
+    device = make_fake_yubikey("targets2", keystore_path=keystore_delegations)
+    taf_repo = create_delegated_auth_repo(pin_manager_for(device))
+    loaded_signer = create_signer_from_keystore_file(
+        keystore_delegations, "targets1", DEFAULT_RSA_SIGNATURE_SCHEME
+    )
+
+    signers = load_role_signers(
+        taf_repo,
+        "targets",
+        [
+            YubiKeyStorage(taf_repo, insert=False),
+            YubiKeyStorage(taf_repo, insert=True),
+        ],
+        loaded_signers=[loaded_signer],
+        ask_to_load_more=True,
+    )
+
+    assert {signer.public_key.keyid for signer in signers} == set(
+        taf_repo.get_keyids_of_role("targets")
+    )

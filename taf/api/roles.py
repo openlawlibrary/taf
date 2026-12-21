@@ -558,7 +558,7 @@ def rotate_signing_key(
         not roles_given
         and len(roles) > 1
         and not click.confirm(
-            f"Key {key_id} is a signing key of roles {', '.join(roles)} "
+            f"\nKey {key_id} is a signing key of roles {', '.join(roles)} "
             "and will be rotated in all of them. To rotate it only in some of "
             "these roles, answer no and run the command again with --role. Proceed?"
         )

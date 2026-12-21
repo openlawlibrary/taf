@@ -9,6 +9,7 @@ class YubiKeyStore:
         # Initializes the dictionary to store YubiKey data
         self._yubikeys_data = defaultdict(dict)
         self._skipped_serials: Set = set()
+        self._reported_serials: Set = set()
 
     @property
     def yubikeys_data(self) -> Dict:
@@ -81,10 +82,17 @@ class YubiKeyStore:
         """Remember inserted YubiKeys that did not hold a key of a role"""
         self._skipped_serials.update(serials)
 
+    def add_reported_serials(self, serials: List) -> None:
+        """Remember skipped YubiKeys the user was already told about"""
+        self._reported_serials.update(serials)
+
     def get_unused_serials(self) -> List:
-        """Return skipped YubiKeys that were not loaded for any role"""
+        """Return skipped YubiKeys that were not loaded for any role and that
+        the user was not told about yet"""
         return sorted(
-            serial for serial in self._skipped_serials if not self.is_loaded(serial)
+            serial
+            for serial in self._skipped_serials - self._reported_serials
+            if not self.is_loaded(serial)
         )
 
     def remove_key_data(self, key_name: str) -> bool:
