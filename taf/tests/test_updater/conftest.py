@@ -20,7 +20,7 @@ from taf.api.metadata import (
     update_metadata_expiration_date,
 )
 from taf.auth_repo import AuthenticationRepository
-from taf.constants import TARGETS_DIRECTORY_NAME
+from taf.constants import INFO_JSON_PATH, TARGETS_DIRECTORY_NAME
 from taf import repositoriesdb, settings
 from taf.exceptions import GitError
 from taf.utils import on_rm_error
@@ -75,6 +75,7 @@ GIT_NOT_FOUND_PATTERN = r"Update of ([\w\/]+) failed due to error: Could not run
 UNCOMMITTED_CHANGES = r"Update of (\w+\/\w+) failed due to error: Repositories (\w+\/\w+) have uncommitted changes\. Commit and push or use --force to revert and run the command again\."
 UPDATE_ERROR_PATTERN = r"Update of (\w+\/\w+) failed due to error: Validation of authentication repository (\w+\/\w+) failed at revision ([0-9a-f]+) due to error: .*"
 TARGET_FILE_MISSING_PATTERN = r"^Update of ([\w\/-]+) failed due to error: Validation of authentication repository ([\w\/-]+) failed at revision ([0-9a-f]{40}) due to error: Signed target files (.+) are missing$"
+UNSUPPORTED_SPEC_VERSION_PATTERN = r"^Update of (\w+\/\w+) failed due to error: Validation of authentication repository (\w+\/\w+) failed at revision ([0-9a-f]{40}) due to error: the repository declares taf spec version ([\w.]+), which this version of taf can't validate\. Upgrade taf to update it$"
 TARGET_HASH_MISMATCH_PATTERN = r"^Update of (\w+\/\w+) failed due to error: Validation of authentication repository (\w+\/\w+) failed at revision ([0-9a-f]{40}) due to error: Observed hash [0-9a-f]+ does not match expected hash [0-9a-f]+$"
 FORCED_UPDATE_PATTERN = r"Update of (\w+\/\w+) failed due to error: Repositories ([\w/,\s-]+) have uncommitted changes. Commit and push or use --force to revert and run the command again."
 BEHIND_LVC_PATTERN = r"Update of (\w+\/\w+) failed due to error: Top commit of repository \1 ([0-9a-f]{40}) is not equal to or newer than the last successful commit."
@@ -656,6 +657,7 @@ def add_new_role_and_target_repo(
                     "parent_role": "targets",
                     "paths": [full_name],
                     "threshold": 1,
+                    "scheme": "rsa-pkcs1v15-sha256",
                 }
             }
         },
@@ -700,6 +702,18 @@ def add_unauthenticated_commit_to_target_repo(target_repos: list, target_name: s
     for target_repo in target_repos:
         if target_name in target_repo.name:
             update_target_repository(target_repo, "Update target files")
+
+
+def update_info_json(
+    auth_repo: AuthenticationRepository, pin_manager: PinManager, fields: dict
+):
+    """Set the given fields in the auth repo's info.json, keeping the others, then sign
+    and commit the change."""
+    info_json_path = auth_repo.path / INFO_JSON_PATH
+    info = json.loads(info_json_path.read_text())
+    info.update(fields)
+    info_json_path.write_text(json.dumps(info, indent=4))
+    sign_target_files(TEST_DATA_ORIGIN_PATH, auth_repo.name, KEYSTORE_PATH, pin_manager)
 
 
 def set_allow_unauthenticated_commits(
@@ -963,7 +977,6 @@ def update_role_metadata_without_signing(
         pin_manager=pin_manager,
         roles=[role],
         keystore=KEYSTORE_PATH,
-        prompt_for_keys=False,
         commit=False,
         push=False,
         update_snapshot_and_timestamp=False,
@@ -989,7 +1002,6 @@ def sign_target_outside_delegated_paths(
         auth_repo,
         [role],
         keystore=KEYSTORE_PATH,
-        prompt_for_keys=False,
         commit=True,
         commit_msg="Sign target outside delegated paths",
         push=False,
@@ -1004,7 +1016,6 @@ def update_metadata_invalid_signature(auth_repo: AuthenticationRepository, role:
         auth_repo,
         [role],
         keystore=KEYSTORE_PATH,
-        prompt_for_keys=False,
         load_snapshot_and_timestamp=False,
         commit=True,
         commit_msg="Invalid metadata update",
@@ -1027,7 +1038,6 @@ def update_and_sign_metadata_without_clean_check(
         pin_manager=pin_manager,
         roles=roles,
         keystore=KEYSTORE_PATH,
-        prompt_for_keys=False,
         skip_clean_check=True,
         update_snapshot_and_timestamp=True,
     )

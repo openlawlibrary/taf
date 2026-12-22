@@ -3,6 +3,8 @@ from pathlib import Path
 import attrs
 from typing import Any, List, Optional
 
+from taf.tuf.keys import is_rsa_scheme
+
 
 def integer_validator(
     instance: Any,
@@ -28,13 +30,21 @@ def public_key_validator(
     return True
 
 
+def _role_definition_error_prefix(instance: Any) -> str:
+    """Start of a role's definition error, with the role name to show"""
+    name = getattr(instance, "name", "delegated role")
+    if name == "targets":
+        name = "targets or delegated role"
+    return f"{name} definition error:"
+
+
 def role_number_validator(
     instance: Any,
     attribute: "attrs.Attribute[int]",
     value: int,
 ) -> bool:
 
-    prefix = f"{instance.name if hasattr(instance, 'name') else 'delegated role'} definition error:"
+    prefix = _role_definition_error_prefix(instance)
     if not isinstance(value, int) or value < 1:
         raise ValueError(f"{prefix} number must be an integer greater than 1")
     if value < instance.threshold:
@@ -52,6 +62,21 @@ def role_number_validator(
             "Omit the number property if specifying yubikeys or make sure these values match"
         )
     return True
+
+
+def role_length_validator(
+    instance: Any,
+    attribute: "attrs.Attribute[Optional[int]]",
+    value: Optional[int],
+) -> bool:
+    """Only RSA keys have a size that can be set"""
+    if value is None or instance.scheme is None or is_rsa_scheme(instance.scheme):
+        return True
+    raise ValueError(
+        f"{_role_definition_error_prefix(instance)} length can only be set for RSA "
+        f"keys, not for scheme '{instance.scheme}'. "
+        "Remove length or use an RSA scheme"
+    )
 
 
 def role_paths_validator(

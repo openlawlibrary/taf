@@ -1,17 +1,27 @@
+import click
 from contextlib import contextmanager
 import functools
+import sys
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from taf.api.utils._conf import (
     build_keys_name_mapping,
+    enter_keystore_path,
     find_keystore,
     find_taf_directory,
 )
 from taf.auth_repo import AuthenticationRepository
 from taf.config import load_config
-from taf.exceptions import InvalidConfigError, PushFailedError, TAFError
-from taf.keys import load_signers
+from taf.exceptions import (
+    InvalidConfigError,
+    KeystoreError,
+    PushFailedError,
+    SigningError,
+    TAFError,
+)
+from taf.signers.keystore import check_keystore_has_keys
+from taf.signers.loaders import load_signers
 from taf.messages import git_commit_message
 from taf.constants import METADATA_DIRECTORY_NAME
 from taf.log import taf_logger
@@ -118,8 +128,10 @@ def read_keys_name_mapping_from_auth(auth_repo: AuthenticationRepository) -> Dic
         )
         return {}
 
-    raw_mapping = root_auth_repo.get_keys_mapping() or {}
-    return build_keys_name_mapping(raw_mapping)
+    raw_mapping = root_auth_repo.get_keys_mapping()
+    if not raw_mapping:
+        return {}
+    return build_keys_name_mapping(raw_mapping, auth_repo.get_metadata_keys())
 
 
 def _setup_auth_repo_and_signers(
@@ -176,15 +188,14 @@ def _setup_auth_repo_and_signers(
 
     for role in sorted_roles:
         if not auth_repo.check_if_keys_loaded(role):
-            keystore_signers, yubikey_signers = load_signers(
+            signers = load_signers(
                 auth_repo,
                 role,
                 keystore=keystore_path,
                 key_id_pins=key_id_pins,
                 use_yubikeys_to_sign=use_yubikeys_to_sign,
             )
-            auth_repo.add_signers_to_cache({role: keystore_signers})
-            auth_repo.add_signers_to_cache({role: yubikey_signers})
+            auth_repo.add_signers_to_cache({role: signers})
 
     return auth_repo
 
@@ -220,9 +231,9 @@ def _resolve_key_id_pins(
     candidates = []
     for serial_num in serial_nums:
         try:
-            slot_keys = yk.get_piv_public_keys_tuf(serial=serial_num).get(
-                serial_num, {}
-            )
+            slot_keys = yk.get_piv_public_keys_tuf(
+                serial=serial_num, taf_repo=auth_repo
+            ).get(serial_num, {})
         except Exception as e:
             taf_logger.debug(
                 f"Could not read public keys of YubiKey serial={serial_num}: {e}"
@@ -302,12 +313,54 @@ def transactional_execution(auth_repo):
         raise
 
 
+def _checked_keystore(keystore: Path) -> Path:
+    """Return keystore if it holds keys, otherwise another keystore that the
+    user enters, see _enter_another_keystore"""
+    while True:
+        try:
+            check_keystore_has_keys(keystore)
+            return keystore
+        except KeystoreError as e:
+            entered_keystore = _enter_another_keystore(str(e))
+            if entered_keystore is None:
+                raise
+            keystore = entered_keystore
+
+
+def _enter_another_keystore(error_message: str) -> Optional[Path]:
+    """Print why a keystore can't be used and, if taf runs in a terminal and
+    the user wants to, return the path of another keystore that they enter"""
+    if not sys.stdin.isatty():
+        return None
+    print(error_message)
+    if not click.confirm("Do you want to enter another keystore path?"):
+        return None
+    entered_keystore = enter_keystore_path()
+    return Path(entered_keystore) if entered_keystore else None
+
+
+def _load_signers_or_enter_keystore(
+    auth_repo: AuthenticationRepository, role: str, keystore: Optional[Path]
+) -> Tuple[List, Optional[Path]]:
+    """Load the signers of role. If they can't be loaded, ask for another
+    keystore, see _enter_another_keystore, until the user says no. Return the
+    signers and the keystore they were loaded with"""
+    while True:
+        try:
+            return load_signers(auth_repo, role, keystore=keystore), keystore
+        except SigningError as e:
+            message = f"{e} from keystore {keystore.resolve()}" if keystore else str(e)
+            entered_keystore = _enter_another_keystore(message)
+            if entered_keystore is None:
+                raise
+            keystore = _checked_keystore(entered_keystore)
+
+
 @contextmanager
 def manage_repo_and_signers(
     auth_repo: AuthenticationRepository,
     roles: Optional[List[str]] = None,
     keystore: Optional[Union[str, Path]] = None,
-    prompt_for_keys: Optional[bool] = False,
     paths_to_reset_on_error: Optional[List[Union[str, Path]]] = None,
     load_roles: Optional[bool] = True,
     load_parents: Optional[bool] = False,
@@ -328,7 +381,6 @@ def manage_repo_and_signers(
         auth_repo (AuthenticationRepository): Already instantiated authentication repository.
         roles (Optional[List[str]]): List of roles that are expected to be updated.
         keystore (Optional[Union[str, Path]]): Path to the keystore containing signing keys.
-        prompt_for_keys (Optional[bool]): If True, prompts for keys if not found. Defaults to False.
         paths_to_reset_on_error (Optional[List[Union[str, Path]]]): Paths to reset if an error occurs.
         load_roles (Optional[bool]): If True, loads signing keys of the roles specified using the argument of the same name.
         load_parents (Optional[bool]): If true, loads sining keys of the specified roles' parents.
@@ -339,6 +391,9 @@ def manage_repo_and_signers(
         commit_msg (Optional[str]): The message to use for commits.
         no_commit_warning (Optional[bool]): If True, suppresses warnings when not committing.
     """
+    paths_to_reset_on_error = _paths_to_reset_on_error(
+        auth_repo, paths_to_reset_on_error
+    )
     try:
         roles_to_load = set()
         if roles:
@@ -354,18 +409,14 @@ def manage_repo_and_signers(
             if not keystore:
                 keystore_path = find_keystore(auth_repo.path)
             else:
-                keystore_path = Path(keystore)
+                keystore_path = _checked_keystore(Path(keystore))
             sorted_roles_to_load = sorted(roles_to_load, key=role_priority)
             for role in sorted_roles_to_load:
                 if not auth_repo.check_if_keys_loaded(role):
-                    keystore_signers, yubikey_signers = load_signers(
-                        auth_repo,
-                        role,
-                        keystore=keystore_path,
-                        prompt_for_keys=prompt_for_keys,
+                    signers, keystore_path = _load_signers_or_enter_keystore(
+                        auth_repo, role, keystore_path
                     )
-                    auth_repo.add_signers_to_cache({role: keystore_signers})
-                    auth_repo.add_signers_to_cache({role: yubikey_signers})
+                    auth_repo.add_signers_to_cache({role: signers})
         yield
         if commit and auth_repo.something_to_commit():
             if not commit_msg and commit_key:
@@ -379,11 +430,6 @@ def manage_repo_and_signers(
         raise
     except Exception as e:
         taf_logger.error(f"An error occurred: {e}")
-        if not paths_to_reset_on_error:
-            paths_to_reset_on_error = [METADATA_DIRECTORY_NAME]
-        elif METADATA_DIRECTORY_NAME not in paths_to_reset_on_error:
-            paths_to_reset_on_error.append(METADATA_DIRECTORY_NAME)
-
         if auth_repo.is_git_repository and paths_to_reset_on_error:
             # restore metadata, leave targets as they might have been modified by the user
             # TODO flag for also resetting targets?
@@ -391,6 +437,21 @@ def manage_repo_and_signers(
             auth_repo.restore([str(path) for path in paths_to_reset_on_error])
 
         raise TAFError from e
+
+
+def _paths_to_reset_on_error(
+    auth_repo: AuthenticationRepository,
+    paths: Optional[List[Union[str, Path]]],
+) -> List[Union[str, Path]]:
+    """Return paths and the metadata directory. The metadata directory is left
+    out if it has uncommitted changes, so that changes made before the command
+    started are not lost"""
+    paths = list(paths or [])
+    if METADATA_DIRECTORY_NAME in paths or not auth_repo.is_git_repository:
+        return paths
+    if not auth_repo.something_to_commit(METADATA_DIRECTORY_NAME):
+        paths.append(METADATA_DIRECTORY_NAME)
+    return paths
 
 
 def role_priority(role):

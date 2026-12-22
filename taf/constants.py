@@ -1,6 +1,6 @@
 import attrs
 import datetime
-from typing import List, Optional
+from typing import Optional
 
 TARGETS_DIRECTORY_NAME = "targets"
 METADATA_DIRECTORY_NAME = "metadata"
@@ -8,10 +8,13 @@ METADATA_DIRECTORY_NAME = "metadata"
 
 DEFAULT_RSA_SIGNATURE_SCHEME = "rsa-pkcs1v15-sha256"
 DEFAULT_ECDSA_SIGNATURE_SCHEME = "ecdsa-sha2-nistp256"
+# older taf versions can't read metadata that lists ML-DSA keys
+ML_DSA_MIN_TAF_VERSION = "0.43.0"
 
 CAPSTONE = "capstone"
 PROTECTED_DIRECTORY_NAME = "protected"
 INFO_JSON_PATH = f"{TARGETS_DIRECTORY_NAME}/{PROTECTED_DIRECTORY_NAME}/info.json"
+SPEC_VERSION_KEY = "taf-spec-version"
 KEYS_MAPPING_PATH = f"{TARGETS_DIRECTORY_NAME}/keys-mapping.json"
 
 
@@ -20,9 +23,9 @@ class RoleSetupParams:
     number: int = attrs.field(default=1)
     threshold: int = attrs.field(default=1)
     yubikey: bool = attrs.field(default=False)
-    scheme: str = attrs.field(default=DEFAULT_RSA_SIGNATURE_SCHEME)
-    length: int = attrs.field(default=3072)
-    passwords: Optional[List[str]] = attrs.field(default=None)
+    scheme: Optional[str] = attrs.field(default=None)
+    # RSA key size, 3072 bits if not set
+    length: Optional[int] = attrs.field(default=None)
     terminating: bool = attrs.field(default=True)
 
     def __getitem__(self, key):

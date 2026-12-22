@@ -4,6 +4,7 @@ from taf.messages import git_commit_message
 from freezegun import freeze_time
 from typing import Dict
 from taf.auth_repo import AuthenticationRepository
+from taf.exceptions import TAFError
 from taf.api.repository import create_repository
 from taf.api.metadata import check_expiration_dates, update_metadata_expiration_date
 
@@ -253,3 +254,20 @@ def _strip_hours(date):
         date.day,
         tzinfo=date.tzinfo,
     )
+
+
+def test_update_metadata_expiration_date_stops_when_keystore_has_no_keys(
+    auth_repo: AuthenticationRepository,
+    empty_keystore,
+    pin_manager: PinManager,
+):
+    with pytest.raises(TAFError) as error:
+        update_metadata_expiration_date(
+            str(auth_repo.path),
+            pin_manager,
+            [Root.type],
+            keystore=str(empty_keystore),
+        )
+
+    assert "does not contain any keys" in str(error.value.__cause__)
+    assert not auth_repo.something_to_commit()

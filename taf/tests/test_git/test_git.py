@@ -656,6 +656,22 @@ def test_restore_removes_files_and_directories_unknown_to_git(
     assert not new_dir.exists()
 
 
+def test_restore_removes_files_added_inside_a_directory_known_to_git(
+    repository: GitRepository,
+):
+    metadata_dir = repository.path / "metadata"
+    metadata_dir.mkdir()
+    (metadata_dir / "root.json").write_text("root")
+    repository.commit(message="Add metadata")
+    (metadata_dir / "root.json").write_text("modified")
+    (metadata_dir / "2.root.json").write_text("new")
+
+    repository.restore(["metadata"])
+
+    assert (metadata_dir / "root.json").read_text() == "root"
+    assert not (metadata_dir / "2.root.json").exists()
+
+
 def test_restore_restores_deleted_file(repository: GitRepository):
     (repository.path / "test1.txt").unlink()
 
@@ -1017,6 +1033,14 @@ def test_safely_get_json(repository: GitRepository):
     file2 = repository.safely_get_json(commit2, test_file)
     assert file2
     assert "test2" in file2
+
+
+def test_get_json_where_duplicate_key_expect_error(repository: GitRepository):
+    (repository.path / "test.json").write_text('{"commit": "a", "commit": "b"}')
+    commit = repository.commit("test")
+    with pytest.raises(json.JSONDecodeError):
+        repository.get_json(commit, "test.json")
+    assert repository.safely_get_json(commit, "test.json") is None
 
 
 def test_top_commit_of_branch(repository: GitRepository):

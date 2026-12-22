@@ -32,7 +32,7 @@ from taf.exceptions import (
     PygitError,
 )
 from taf.log import NOTICE, taf_logger
-from taf.utils import format_command_args, run
+from taf.utils import format_command_args, parse_strict_json, run
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 _PyGitRepositoryClass: Any = None
@@ -1320,7 +1320,7 @@ class GitRepository:
     ) -> Optional[Dict]:
         s = self.get_file(commit, path, raw=raw)
         if s and isinstance(s, str):
-            return json.loads(s)
+            return parse_strict_json(s)
         return None
 
     def get_file(
@@ -2013,6 +2013,8 @@ class GitRepository:
         if existing:
             self._git(f"reset HEAD -- {' '.join(existing)}")
             self._git(f"checkout HEAD -- {' '.join(existing)}")
+            # remove files that were added inside directories known to git
+            self._git(f"clean -fd -- {' '.join(existing)}")
         for path in non_existing:
             file_path = Path(path)
             if file_path.is_file():
@@ -2085,12 +2087,14 @@ class GitRepository:
 
         self._git("branch -u {}/{} {}", remote, branch_name, branch_name)
 
-    def something_to_commit(self) -> bool:
-        """Checks if there are any uncommitted changes"""
+    def something_to_commit(self, path: Optional[str] = None) -> bool:
+        """Checks if there are any uncommitted changes, in path if it is given"""
         if self.is_bare_repository:
             # For bare repositories, use `git diff` to check for uncommitted changes
             uncommitted_changes = self._git("diff --name-only --cached")
             return bool(uncommitted_changes)
+        if path is not None:
+            return bool(self._git("status --porcelain -- {}", path))
         # For non-bare repositories, check status in-process via pygit2 first.
         # The common case is a clean repo, which we can confirm without spawning
         # a subprocess. If pygit2 reports any change, fall back to

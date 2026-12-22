@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from logging import ERROR
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Union
 from logdecorator import log_on_error
 from taf.api.utils._conf import read_keys_name_mapping
 from taf.yubikey.yubikey_manager import PinManager
@@ -15,6 +15,7 @@ from taf.log import Path, taf_logger
 from taf.auth_repo import AuthenticationRepository
 
 
+@check_if_clean_and_synced
 @log_on_error(
     ERROR,
     "An error occurred while adding key names: {e}",
@@ -22,35 +23,38 @@ from taf.auth_repo import AuthenticationRepository
     on_exceptions=TAFError,
     reraise=False,
 )
-@check_if_clean_and_synced
 def add_key_names(
     path: str,
-    keys_description: Path,
+    keys_description: Union[Path, Dict],
     pin_manager: PinManager,
     keystore: Optional[str] = None,
     commit: Optional[bool] = True,
     commit_msg: Optional[str] = None,
-    prompt_for_keys: Optional[bool] = False,
     push: Optional[bool] = True,
     update_snapshot_and_timestamp: Optional[bool] = True,
 ):
-    if not keys_description.is_file():
+    if not isinstance(keys_description, dict) and not keys_description.is_file():
         raise TAFError(f"{keys_description} does not exist")
 
     commit_msg = commit_msg or git_commit_message("add-key-names")
 
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     if not keys_name_mappings:
         raise TAFError(f"{keys_description} is not a valid keys description json file")
 
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
     existing_mapping = auth_repo.keys_name_mappings
     for key_id, key_name in dict(keys_name_mappings).items():
         if key_id in existing_mapping and key_name == keys_name_mappings[key_id]:
             keys_name_mappings.pop(key_id)
+        elif auth_repo.get_public_key(key_id) is None:
+            taf_logger.warning(
+                f"Key {key_id} ({key_name}) is not in the repository, skipping it"
+            )
+            keys_name_mappings.pop(key_id)
 
     if not len(keys_name_mappings):
-        taf_logger.log("NOTICE", "All names already added to the repository")
+        taf_logger.log("NOTICE", "No new key names to add to the repository")
         return
 
     auth_repo.add_key_names(keys_name_mappings)
@@ -69,7 +73,6 @@ def add_key_names(
         auth_repo,
         roles=list(parent_roles),
         keystore=keystore,
-        prompt_for_keys=prompt_for_keys,
         load_snapshot_and_timestamp=update_snapshot_and_timestamp,
         commit=commit,
         commit_msg=commit_msg,
@@ -161,7 +164,6 @@ def update_metadata_expiration_date(
     start_date: Optional[datetime] = None,
     commit: Optional[bool] = True,
     commit_msg: Optional[str] = None,
-    prompt_for_keys: Optional[bool] = False,
     push: Optional[bool] = True,
     update_snapshot_and_timestamp: Optional[bool] = True,
     keys_description: Optional[str] = None,
@@ -181,7 +183,6 @@ def update_metadata_expiration_date(
             Set to today if not specified.
         commit (optional): Indicates if the changes should be committed and pushed automatically.
         commit_msg (optional): Custom commit messages.
-        prompt_for_keys (optional): Whether to ask the user to enter their key if it is not located inside the keystore directory.
         push (optional): Flag specifying whether to push to remote
 
     Side Effects:
@@ -193,7 +194,7 @@ def update_metadata_expiration_date(
     """
 
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
     if start_date is None:
         start_date = datetime.now()
@@ -213,7 +214,6 @@ def update_metadata_expiration_date(
         auth_repo,
         roles=roles,
         keystore=keystore,
-        prompt_for_keys=prompt_for_keys,
         load_snapshot_and_timestamp=update_snapshot_and_timestamp,
         commit=commit,
         commit_msg=commit_msg,
@@ -250,7 +250,6 @@ def update_snapshot_and_timestamp(
     roles_to_sync: Optional[List[str]] = None,
     commit: Optional[bool] = True,
     commit_msg: Optional[str] = None,
-    prompt_for_keys: Optional[bool] = False,
     push: Optional[bool] = True,
     update_expiration_dates: Optional[bool] = True,
     keys_description: Optional[str] = None,
@@ -263,7 +262,6 @@ def update_snapshot_and_timestamp(
         keystore (optional): Keystore directory's path
         commit (optional): Indicates if the changes should be committed and pushed automatically.
         commit_msg (optional): Custom commit messages.
-        prompt_for_keys (optional): Whether to ask the user to enter their key if it is not located inside the keystore directory.
         push (optional): Flag specifying whether to push to remote
         update_expiration_dates (optional): Flag specifying whether to update expiration dates
 
@@ -276,14 +274,13 @@ def update_snapshot_and_timestamp(
     """
 
     auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description)
+    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
     auth_repo.add_key_names(keys_name_mappings)
 
     with manage_repo_and_signers(
         auth_repo,
         roles=[],
         keystore=keystore,
-        prompt_for_keys=prompt_for_keys,
         load_snapshot_and_timestamp=True,
         commit=commit,
         commit_msg=commit_msg,
