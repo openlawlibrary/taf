@@ -15,12 +15,24 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+
+## [0.42.5]
+
+### Added
+
+### Changed
+
+### Removed
+
+### Fixed
+
 - List unauthenticated target commits as commit strings in the update output, so lifecycle scripts can run again ([860])
 - Target branches added by an update are no longer reported as out of sync with the remote ([855])
 - Match exact ref in `get_last_remote_commit` ([855])
 
 [860]: https://github.com/openlawlibrary/taf/pull/860
 [855]: https://github.com/openlawlibrary/taf/pull/855
+
 
 ## [0.42.4]
 
@@ -2122,7 +2134,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 [keepachangelog]: https://keepachangelog.com/en/1.0.0/
 [semver]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.4...HEAD
+[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.5...HEAD
+[0.42.5]: https://github.com/openlawlibrary/taf/compare/v0.42.4...v0.42.5
 [0.42.4]: https://github.com/openlawlibrary/taf/compare/v0.42.3...v0.42.4
 [0.42.3]: https://github.com/openlawlibrary/taf/compare/v0.42.2...v0.42.3
 [0.42.2]: https://github.com/openlawlibrary/taf/compare/v0.42.1...v0.42.2
