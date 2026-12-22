@@ -9,12 +9,14 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- The updater refuses repositories that declare a taf spec version ([844])
 - ECDSA, Ed25519 and ML-DSA keys, not only RSA (ML-DSA needs taf 0.43.0 or newer to validate). YubiKeys can hold ECDSA (P-256, P-384) and Ed25519 keys ([839])
 - `--slot` for `taf yubikey export-pub-key` and `taf yubikey export-certificate` ([839])
 - `--serial` for `taf yubikey setup-signing-key` and `taf yubikey setup-test-key` ([839])
 
 ### Changed
 
+- Refuse duplicate keys, NaN and infinite numbers in signed JSON files ([857])
 - Upgrade to python-tuf 7, securesystemslib 1.6, yubikey-manager 5.9 and cryptography 50 ([838], [839])
 - Generating a key and adding an RSA key need a signing scheme (`--scheme`) ([839])
 - New RSA keys are 3072 bits by default, also on YubiKeys (`--key-size`) ([839])
@@ -35,6 +37,9 @@ and this project adheres to [Semantic Versioning][semver].
 - Keep a rotated key's position, so that keys without a name keep their names ([858])
 - Report an inserted YubiKey as skipped once per command, not for every role it does not sign ([858])
 - Load a YubiKey's other keys of a role after one of its keys was loaded for that role ([858])
+- Check attrs classes with mypy and list `attrs` as a dependency ([856])
+- Target branches added by an update are no longer reported as out of sync with the remote ([855])
+- Match exact ref in `get_last_remote_commit` ([855])
 - Match exact ref in `branch_exists` remote lookup ([851])
 - Merge auth commits when updating with `no_targets` ([842])
 - Make generated private keys readable only by their owner ([839])
@@ -48,7 +53,11 @@ and this project adheres to [Semantic Versioning][semver].
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
 [858]: https://github.com/openlawlibrary/taf/pull/858
+[857]: https://github.com/openlawlibrary/taf/pull/857
+[856]: https://github.com/openlawlibrary/taf/pull/856
+[855]: https://github.com/openlawlibrary/taf/pull/855
 [851]: https://github.com/openlawlibrary/taf/pull/851
+[844]: https://github.com/openlawlibrary/taf/pull/844
 [842]: https://github.com/openlawlibrary/taf/pull/842
 [839]: https://github.com/openlawlibrary/taf/pull/839
 [838]: https://github.com/openlawlibrary/taf/pull/838

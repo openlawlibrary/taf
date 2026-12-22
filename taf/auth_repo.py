@@ -18,6 +18,7 @@ from taf.tuf.repository import (
 from taf.constants import INFO_JSON_PATH, KEYS_MAPPING_PATH
 from taf.exceptions import TAFError
 from taf.yubikey.yubikey_manager import PinManager
+from taf.utils import parse_strict_json
 
 
 class AuthenticationRepository(GitRepository):
@@ -619,5 +620,5 @@ class AuthenticationRepository(GitRepository):
         repositories_path = self.targets_path / "repositories.json"
         if repositories_path.exists():
             repositories = repositories_path.read_text()
-            repositories = json.loads(repositories)["repositories"]
+            repositories = parse_strict_json(repositories)["repositories"]
             return [str(Path(target_path).as_posix()) for target_path in repositories]

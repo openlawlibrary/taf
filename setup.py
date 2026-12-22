@@ -59,6 +59,7 @@ kwargs = {
     "zip_safe": False,
     "python_requires": ">=3.10",
     "install_requires": [
+        "attrs>=21.3.0",
         "cattrs>=23.1.2",
         "click==8.*",
         "colorama>=0.3.9",

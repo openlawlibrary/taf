@@ -136,7 +136,7 @@ def add_dependency(
             operation=OperationType.CLONE,
             url=dependency_url,
             path=Path(library_dir, dependency_name),
-            library_dir=library_dir,
+            library_dir=Path(library_dir),
             strict=False,
             bare=False,
             no_deps=False,

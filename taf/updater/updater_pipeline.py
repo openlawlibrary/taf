@@ -2,6 +2,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from enum import Enum
 import functools
+import json
 from pathlib import Path
 import re
 import shutil
@@ -14,7 +15,7 @@ from taf.updater import live_display
 from taf.git import GitError
 from taf.git import GitRepository
 from taf.git import _default_branch_cache
-from taf.constants import INFO_JSON_PATH
+from taf.constants import INFO_JSON_PATH, SPEC_VERSION_KEY
 
 from taf.models.types import Commitish
 import taf.settings as settings
@@ -120,8 +121,8 @@ class UpdateState:
     errors: Optional[List[Exception]] = field(default=None)
     warnings: Optional[List[Exception]] = field(default=None)
     targets_data: Dict[str, Any] = field(factory=dict)
-    last_validated_commit: Commitish = field(factory=str)
-    last_validated_data: str = field(factory=dict)
+    last_validated_commit: Optional[Commitish] = field(default=None)
+    last_validated_data: Dict[str, Any] = field(factory=dict)
     temp_target_repositories: Dict[str, "GitRepository"] = field(factory=dict)
     users_target_repositories: Dict[str, "GitRepository"] = field(factory=dict)
     repos_on_disk: Dict[str, GitRepository] = field(factory=dict)
@@ -162,7 +163,7 @@ class AuthCommitsData:
     # Note: it could be the same as the before_pull if no new commits were fetched
     after_pull: Optional[str] = field(default=None)
     # List of commit hashes for all commits that are newer than the last validated commit after update
-    new: Optional[List[str]] = field(default=list)
+    new: List[str] = field(factory=list)
 
 
 @attrs
@@ -2756,6 +2757,7 @@ def _update_tuf_current_revision(git_fetcher, updater, auth_repo_name):
                 target_filepath, raw=True, max_length=targetinfo.length
             )
             targetinfo.verify_length_and_hashes(target_data)
+            _check_spec_version(target_filepath, target_data)
 
             taf_logger.debug(
                 f"{auth_repo_name}: Successfully validated target file {target_filepath} at {current_commit}"
@@ -2778,6 +2780,24 @@ def _update_tuf_current_revision(git_fetcher, updater, auth_repo_name):
             )
         taf_logger.warning(
             f"{auth_repo_name}: Metadata at revision {current_commit} expired: {e}"
+        )
+
+
+def _check_spec_version(target_filepath: str, target_data: bytes) -> None:
+    """
+    Raise if the target file is info.json and declares a taf spec version. This
+    updater only reads the layout that predates spec versions.
+    """
+    if f"targets/{target_filepath}" != INFO_JSON_PATH:
+        return
+    try:
+        info = json.loads(target_data)
+    except ValueError:
+        return
+    if isinstance(info, dict) and SPEC_VERSION_KEY in info:
+        raise UpdateFailedError(
+            f"the repository declares taf spec version {info[SPEC_VERSION_KEY]}, "
+            "which this version of taf can't validate. Upgrade taf to update it"
         )
 
 
