@@ -58,11 +58,12 @@ def load_signer_of_new_key(
     that need no input, like keystore files, are tried for each of the roles
     before the user is asked for anything
     """
-    key_name = taf_repo.keys_name_mappings.get(key.keyid, key.keyid)
+    # shown in prompts, since the key is not named in the metadata yet
+    taf_repo.add_key_name("new signing key", key.keyid)
     storages = _get_storages(
         taf_repo,
         keystore,
-        prompt_message=f"Please insert the YubiKey with the new signing key {key_name} and press ENTER",
+        prompt_message="Please insert the YubiKey with the new signing key and press ENTER",
     )
     storages_without_input = [
         storage for storage in storages if storage.input_needed == InputNeeded.NONE
@@ -71,12 +72,22 @@ def load_signer_of_new_key(
     attempts.append((roles[0], storages))
     for role, role_storages in attempts:
         try:
-            return load_role_signers(
+            signer = load_role_signers(
                 taf_repo, role, role_storages, keys=[key], threshold=1
             )[0]
         except SigningError:
             continue
-    raise SigningError(f"Cannot load the new key {key_name}")
+        key_name = taf_repo.keys_name_mappings[key.keyid]
+        key_data = taf_repo.yubikey_store.get_key_data(key_name)
+        if key_data is not None:
+            # it signs all of the roles, not only the one it was loaded for
+            _, serial_num, slot = key_data
+            for other_role in roles:
+                taf_repo.yubikey_store.add_key_data(
+                    key_name, serial_num, key, other_role, slot=slot
+                )
+        return signer
+    raise SigningError("Cannot load the new signing key")
 
 
 def _get_storages(

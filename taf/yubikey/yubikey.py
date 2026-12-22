@@ -746,6 +746,9 @@ def _read_and_check_yubikeys(
             public_key = device_keys.get(candidate_slot)
             if public_key is None:
                 continue
+            if role in taf_repo.yubikey_store.get_roles_of_key(serial_num, public_key):
+                found_valid_key = True
+                continue
             if keys is not None:
                 if public_key.keyid not in {key.keyid for key in keys}:
                     continue
@@ -756,8 +759,6 @@ def _read_and_check_yubikeys(
             ):
                 continue
             found_valid_key = True
-            if role in taf_repo.yubikey_store.get_roles_of_key(serial_num, public_key):
-                continue
             all_loaded = False
             slot = candidate_slot
 

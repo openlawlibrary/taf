@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning][semver].
 - `taf keystore generate` asks before overwriting key files ([839])
 - Keystore paths can't contain '#' or '?' ([839])
 - Improve the signing user experience, e.g. ask for another keystore when keys can't be loaded ([839])
-- `taf roles rotate-key` makes one commit, `--commit-msg` replaces `--add-commit-msg` and `--revoke-commit-msg`
+- `taf roles rotate-key` makes one commit, `--commit-msg` replaces `--add-commit-msg` and `--revoke-commit-msg` ([858])
+- Ask whether to load more keys only when that needs a YubiKey to be inserted ([858])
 
 ### Removed
 
@@ -30,9 +31,10 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
-- Fix `taf roles rotate-key`
-- Report an inserted YubiKey as skipped once per command, not for every role it does not sign
-- Load a YubiKey's other keys of a role after one of its keys was loaded for that role
+- `taf roles rotate-key` adds the new key and signs with it before revoking the old key, rotates the key in every role it signs, and works with `--no-commit` and with a remote ([858])
+- Keep a rotated key's position, so that keys without a name keep their names ([858])
+- Report an inserted YubiKey as skipped once per command, not for every role it does not sign ([858])
+- Load a YubiKey's other keys of a role after one of its keys was loaded for that role ([858])
 - Match exact ref in `branch_exists` remote lookup ([851])
 - Merge auth commits when updating with `no_targets` ([842])
 - Make generated private keys readable only by their owner ([839])
@@ -45,6 +47,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Use the re-entered PIN after a PIN mismatch ([839])
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
+[858]: https://github.com/openlawlibrary/taf/pull/858
 [851]: https://github.com/openlawlibrary/taf/pull/851
 [842]: https://github.com/openlawlibrary/taf/pull/842
 [839]: https://github.com/openlawlibrary/taf/pull/839
