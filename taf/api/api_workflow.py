@@ -461,6 +461,10 @@ def manage_repo_and_signers(
     except PushFailedError as e:
         taf_logger.error(e)
         raise
+    except KeyboardInterrupt:
+        if auth_repo.is_git_repository and paths_to_reset_on_error:
+            auth_repo.restore([str(path) for path in paths_to_reset_on_error])
+        raise
     except Exception as e:
         taf_logger.error(f"An error occurred: {e}")
         if auth_repo.is_git_repository and paths_to_reset_on_error:

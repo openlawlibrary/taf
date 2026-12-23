@@ -1907,6 +1907,7 @@ class MetadataRepository(Repository):
         role_name: str,
         start_date: Optional[datetime] = None,
         interval: Optional[int] = None,
+        keep_later_date: bool = False,
     ) -> None:
         """Set expiration date of the provided role.
 
@@ -1924,6 +1925,8 @@ class MetadataRepository(Repository):
                             snapshot - 7 days
                             timestamp - 1 day
                             all other roles (delegations) - same as targets
+        - keep_later_date(bool): If True, the role keeps its current expiration date
+                        if that is later than the new one.
 
         Returns:
         None
@@ -1942,7 +1945,8 @@ class MetadataRepository(Repository):
                 except KeyError:
                     interval = self.expiration_intervals["targets"]
             expiration_date = start_date + timedelta(days=interval)
-            role.expires = expiration_date
+            if not keep_later_date or expiration_date > role.expires:
+                role.expires = expiration_date
 
     def sort_roles_targets_for_filenames(self):
         """

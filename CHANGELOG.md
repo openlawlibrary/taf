@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 - `taf roles rotate-key` adds the new key and signs with it before revoking the old key, rotates the key in every role it signs, and works with `--no-commit` and with a remote ([858])
 - Keep a rotated key's position, so that keys without a name keep their names ([858])
+- `taf roles rotate-key` doesn't shorten an expiration date that is later than the default ([858])
+- Undo metadata changes when a command is stopped with Ctrl+C ([858])
 - Report an inserted YubiKey as skipped once per command, not for every role it does not sign ([858])
 - Load a YubiKey's other keys of a role after one of its keys was loaded for that role ([858])
 - Check attrs classes with mypy and list `attrs` as a dependency ([856])

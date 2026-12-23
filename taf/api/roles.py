@@ -606,9 +606,7 @@ def rotate_signing_key(
         # loaded here so that a keystore the user enters is used for the
         # roles' signers too
         keystore_path = load_signers_of_roles(
-            auth_repo,
-            [*auth_repo.find_parents_of_roles(roles), "snapshot", "timestamp"],
-            keystore,
+            auth_repo, list(auth_repo.find_parents_of_roles(roles)), keystore
         )
         old_key_positions = {
             role: auth_repo.get_keyids_of_role(role).index(key_id) for role in roles
@@ -633,10 +631,13 @@ def rotate_signing_key(
 
         # loaded after the old key was revoked, so that the new key counts
         # towards the roles' thresholds and the old key is not needed
-        load_signers_of_roles(auth_repo, roles, keystore_path, ask_to_load_more=True)
+        keystore_path = load_signers_of_roles(
+            auth_repo, roles, keystore_path, ask_to_load_more=True
+        )
+        load_signers_of_roles(auth_repo, ["snapshot", "timestamp"], keystore_path)
 
         for role in roles:
-            auth_repo.set_metadata_expiration_date(role)
+            auth_repo.set_metadata_expiration_date(role, keep_later_date=True)
 
         auth_repo.remove_from_open_metadata(["snapshot", "timestamp"])
         auth_repo.update_snapshot_and_timestamp()
