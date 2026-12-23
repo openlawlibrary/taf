@@ -199,6 +199,50 @@ def test_update_valid_when_unauthenticated_commits(origin_auth_repo, client_dir)
         {
             "targets_config": [
                 {"name": "target1", "allow_unauthenticated_commits": True},
+                {"name": "target2", "allow_unauthenticated_commits": True},
+            ],
+        },
+    ],
+    indirect=True,
+)
+def test_update_output_lists_unauthenticated_commits_as_strings(
+    origin_auth_repo, client_dir
+):
+    # lifecycle scripts get the update output as json, which cannot hold Commitish
+    clone_repositories(
+        origin_auth_repo,
+        client_dir,
+    )
+
+    setup_manager = SetupManager(origin_auth_repo)
+    setup_manager.add_task(add_valid_target_commits)
+    setup_manager.add_task(add_valid_unauthenticated_commits)
+    setup_manager.execute_tasks()
+
+    config = UpdateConfig(
+        operation=OperationType.UPDATE,
+        remote_url=str(origin_auth_repo.path),
+        update_from_filesystem=True,
+        path=str(client_dir / origin_auth_repo.name),
+        library_dir=str(client_dir),
+    )
+    update_data = update_repository(config)
+
+    targets_data = {}
+    for repo_data in update_data["auth_repos"][origin_auth_repo.name]["target_repos"]:
+        targets_data.update(repo_data)
+    for repo_name, origin_repo in load_target_repositories(origin_auth_repo).items():
+        branch = origin_repo.default_branch
+        unauthenticated = targets_data[repo_name]["commits"][branch]["unauthenticated"]
+        assert unauthenticated == [origin_repo.top_commit_of_branch(branch).value]
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [
+        {
+            "targets_config": [
+                {"name": "target1", "allow_unauthenticated_commits": True},
                 {"name": "target2"},
             ],
         },

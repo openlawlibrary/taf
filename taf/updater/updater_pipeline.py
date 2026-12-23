@@ -2492,11 +2492,14 @@ but commit not on branch {current_branch}"
                         ).get(branch)
                         branch_data[branch]["new"] = [commit_info]
                         branch_data[branch]["after_pull"] = [commit_info]
-                        branch_data[branch]["unauthenticated"] = (
+                        unauthenticated_commits = (
                             self.state.additional_commits_per_target_repos_branches.get(
                                 repo_name, {}
                             ).get(branch, [])
                         )
+                        branch_data[branch]["unauthenticated"] = [
+                            commit.value for commit in unauthenticated_commits
+                        ]
                         if old_head is not None:
                             branch_data[branch]["before_pull"] = old_head
                     else:
