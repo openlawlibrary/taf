@@ -304,7 +304,7 @@ def setup_signing_yubikey(
     serial: Optional[str] = None,
 ) -> None:
     """
-    Generate a new key and copy it to the given PIV slot of the inserted YubiKey.
+    Generate a new key in the given PIV slot of the inserted YubiKey.
     Optionally export and save the certificate to a file.
 
     Arguments:

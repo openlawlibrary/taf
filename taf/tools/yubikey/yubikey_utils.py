@@ -7,7 +7,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 from taf.signers.keystore import create_signer_from_keystore_file
-from ykman.piv import OBJECT_ID_PIVMAN_PROTECTED_DATA
+from ykman.piv import OBJECT_ID_PIVMAN_PROTECTED_DATA, _dummy_key
 from yubikit.core import Version
 from yubikit.core.smartcard import ApduError, SW
 from yubikit.piv import (
@@ -166,6 +166,12 @@ class FakePivController:
 
     def get_pin_attempts(self):
         return self._driver.pin_attempts_remaining
+
+    def generate_key(self, slot, key_type, pin_policy=None, touch_policy=None):
+        self.check_key_support(key_type, pin_policy, touch_policy, True)
+        private_key = _dummy_key(key_type)
+        self.put_key(slot, private_key)
+        return private_key.public_key()
 
     def put_key(self, slot, private_key, pin_policy=None, touch_policy=None):
         self._slots[slot] = {

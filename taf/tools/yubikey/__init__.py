@@ -153,7 +153,7 @@ def list_slots_command():
 
 def setup_signing_key_command():
     @click.command(
-        help="""Generate a new key on the yubikey and copy it to the given PIV slot.
+        help="""Generate a new key in the given PIV slot of the YubiKey. The private key never leaves the YubiKey.
         Export the generated certificate to the specified directory.
         Refuses to touch a slot that already has a key in it - reset the
         YubiKey's PIV application outside of taf first if you need to redo it."""
