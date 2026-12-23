@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning][semver].
 - `taf keystore generate` asks before overwriting key files ([839])
 - Keystore paths can't contain '#' or '?' ([839])
 - Improve the signing user experience, e.g. ask for another keystore when keys can't be loaded ([839])
-- `taf roles rotate-key` makes one commit, `--commit-msg` replaces `--add-commit-msg` and `--revoke-commit-msg` ([858])
+- `taf roles rotate-key` makes one commit, `--commit-msg` replaces `--add-commit-msg` and `--revoke-commit-msg`, `--new-key-path` or `--new-key-serial` and `--new-key-slot` replace `--pub-key-path` ([858])
 - Ask whether to load more keys only when that needs a YubiKey to be inserted ([858])
 
 ### Removed

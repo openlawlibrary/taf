@@ -238,9 +238,8 @@ Changing targets' keys changes root, so both YubiKeys are needed.
 taf yubikey setup-signing-key --scheme ecdsa-sha2-nistp384 --slot KEY_MANAGEMENT    # YK-B
 taf yubikey export-pub-key --slot KEY_MANAGEMENT --output yk-b-km.pub              # YK-B
 taf roles add-signing-key --path test-ns/auth --keystore keystore --role targets --pub-key-path yk-b-km.pub
-taf yubikey export-pub-key --slot KEY_MANAGEMENT --output maintainer.pub           # YK-A
-taf roles rotate-key <keyid of yk-b-km.pub> --path test-ns/auth --keystore keystore --role targets --pub-key-path maintainer.pub
-taf roles rotate-key <keyid of yk-b-km.pub> --path test-ns/auth --keystore keystore --role targets --pub-key-path maintainer.pub --scheme rsassa-pss-sha256
+taf roles rotate-key <keyid of yk-b-km.pub> --path test-ns/auth --keystore keystore --role targets --new-key-serial <YK-A serial> --new-key-slot KEY_MANAGEMENT
+taf roles rotate-key <keyid of yk-b-km.pub> --path test-ns/auth --keystore keystore --role targets --new-key-serial <YK-A serial> --new-key-slot KEY_MANAGEMENT --scheme rsassa-pss-sha256
 taf roles list-keys targets --path test-ns/auth
 ```
 

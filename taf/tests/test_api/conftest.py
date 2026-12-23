@@ -226,16 +226,12 @@ def roles_keystore(keystore_delegations):
 
 
 @pytest.fixture
-def keystore_with_innermost_role_key(keystore_delegations):
-    """keystore_delegations with the innermost_role key, which the roles of
-    auth_repo_with_delegations don't use, also saved under a name of each of
-    these roles, so that it can sign any of them"""
-    keystore = KEYSTORES_PATH / "keystore_with_innermost_role_key"
+def keystore_delegations_copy(keystore_delegations):
+    """A copy of keystore_delegations that a test can remove keys from"""
+    keystore = KEYSTORES_PATH / "keystore_delegations_copy"
     if keystore.is_dir():
         shutil.rmtree(keystore, onerror=on_rm_error)
     shutil.copytree(keystore_delegations, keystore)
-    for key_name in ["root4", "targets3", "delegated_role3", "snapshot1", "timestamp1"]:
-        shutil.copy(keystore / "innermost_role", keystore / key_name)
     yield keystore
     shutil.rmtree(keystore, onerror=on_rm_error)
 

@@ -152,10 +152,10 @@ def test_revoke_key_cmd_expect_success(auth_repo, roles_keystore):
 
 
 def test_rotate_key_cmd_expect_success(
-    auth_repo_with_delegations, keystore_with_innermost_role_key
+    auth_repo_with_delegations, keystore_delegations
 ):
     runner = CliRunner()
-    keystore = keystore_with_innermost_role_key
+    keystore = keystore_delegations
 
     with runner.isolated_filesystem():
         key_to_rotate = auth_repo_with_delegations.get_keyids_of_role("delegated_role")[
@@ -169,8 +169,8 @@ def test_rotate_key_cmd_expect_success(
                 f"{key_to_rotate}",
                 "--path",
                 f"{str(auth_repo_with_delegations.path)}",
-                "--pub-key-path",
-                f"{keystore / 'innermost_role.pub'}",
+                "--new-key-path",
+                f"{keystore / 'innermost_role'}",
                 "--scheme",
                 "rsa-pkcs1v15-sha256",
                 "--keystore",

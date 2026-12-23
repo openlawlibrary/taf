@@ -17,6 +17,7 @@ from taf.tools.cli import catch_cli_exception, common_repo_edit_options, find_re
 
 from taf.api.roles import add_role_paths
 from taf.tools.repo import pin_managed
+from taf.tools.yubikey import SETUP_SLOT_NAMES
 from taf.tuf.keys import RSA_SCHEMES
 
 
@@ -406,9 +407,21 @@ def rotate_signing_key_command():
         help="A list of roles from which to rotate the key. Rotate from all by default",
     )
     @click.option(
-        "--pub-key-path",
+        "--new-key-path",
         default=None,
-        help="Path to the public key corresponding to the private key which should be registered as the role's signing key",
+        help="Path to the keystore file of the new key",
+    )
+    @click.option(
+        "--new-key-serial",
+        type=int,
+        default=None,
+        help="Serial number of the YubiKey that holds the new key",
+    )
+    @click.option(
+        "--new-key-slot",
+        type=click.Choice(SETUP_SLOT_NAMES),
+        default=None,
+        help="PIV slot of the YubiKey that holds the new key",
     )
     @click.option(
         "--scheme",
@@ -423,7 +436,9 @@ def rotate_signing_key_command():
         path,
         role,
         keyid,
-        pub_key_path,
+        new_key_path,
+        new_key_serial,
+        new_key_slot,
         scheme,
         keystore,
         commit_msg,
@@ -438,7 +453,9 @@ def rotate_signing_key_command():
             roles=role,
             key_id=keyid,
             keystore=keystore,
-            pub_key_path=pub_key_path,
+            new_key_path=new_key_path,
+            new_key_serial=new_key_serial,
+            new_key_slot=new_key_slot,
             commit_msg=commit_msg,
             keys_description=keys_description,
             skip_remote_check=no_remote_check,

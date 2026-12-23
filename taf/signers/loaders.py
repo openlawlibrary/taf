@@ -47,54 +47,41 @@ def load_signers(
     )
 
 
-def load_signer_of_new_key(
+def load_yubikey_signer_of_new_key(
     taf_repo: AuthenticationRepository,
     roles: List[str],
     key: SSlibKey,
-    keystore: Optional[str] = None,
 ) -> Signer:
-    """
-    Load the signer of a key that is not one of the roles' keys yet. Storages
-    that need no input, like keystore files, are tried for each of the roles
-    before the user is asked for anything
-    """
+    """Load the signer of an inserted YubiKey's key that is not one of the
+    roles' keys yet"""
     # shown in prompts, since the key is not named in the metadata yet
     taf_repo.add_key_name("new signing key", key.keyid)
-    storages = _get_storages(
-        taf_repo,
-        keystore,
-        prompt_message="Please insert the YubiKey with the new signing key and press ENTER",
-    )
-    storages_without_input = [
-        storage for storage in storages if storage.input_needed == InputNeeded.NONE
-    ]
-    attempts = [(role, storages_without_input) for role in roles]
-    attempts.append((roles[0], storages))
-    for role, role_storages in attempts:
-        try:
-            signer = load_role_signers(
-                taf_repo, role, role_storages, keys=[key], threshold=1
-            )[0]
-        except SigningError:
-            continue
-        key_name = taf_repo.keys_name_mappings[key.keyid]
-        key_data = taf_repo.yubikey_store.get_key_data(key_name)
-        if key_data is not None:
-            # it signs all of the roles, not only the one it was loaded for
-            _, serial_num, slot = key_data
-            for other_role in roles:
-                taf_repo.yubikey_store.add_key_data(
-                    key_name, serial_num, key, other_role, slot=slot
-                )
-        return signer
-    raise SigningError("Cannot load the new signing key")
+    try:
+        signer = load_role_signers(
+            taf_repo,
+            roles[0],
+            [YubiKeyStorage(taf_repo, insert=False)],
+            keys=[key],
+            threshold=1,
+        )[0]
+    except SigningError:
+        raise SigningError("Cannot load the new signing key")
+    key_name = taf_repo.keys_name_mappings[key.keyid]
+    key_data = taf_repo.yubikey_store.get_key_data(key_name)
+    if key_data is not None:
+        # it signs all of the roles, not only the one it was loaded for
+        _, serial_num, slot = key_data
+        for role in roles:
+            taf_repo.yubikey_store.add_key_data(
+                key_name, serial_num, key, role, slot=slot
+            )
+    return signer
 
 
 def _get_storages(
     taf_repo: AuthenticationRepository,
     keystore: Optional[str],
     key_id_pins: Optional[Dict] = None,
-    prompt_message: Optional[str] = None,
 ) -> List[KeyStorage]:
     if keystore is None:
         keystore_path = find_keystore(taf_repo.path)
@@ -108,12 +95,7 @@ def _get_storages(
     return [
         KeystoreStorage(taf_repo, keystore_path),
         YubiKeyStorage(taf_repo, insert=False, key_id_pins=key_id_pins),
-        YubiKeyStorage(
-            taf_repo,
-            insert=True,
-            key_id_pins=key_id_pins,
-            prompt_message=prompt_message,
-        ),
+        YubiKeyStorage(taf_repo, insert=True, key_id_pins=key_id_pins),
     ]
 
 

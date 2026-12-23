@@ -22,8 +22,10 @@ from taf.keys import (
     get_metadata_key_info,
     load_sorted_keys_of_new_roles,
 )
-from taf.signers.keystore import get_key_name
-from taf.signers.loaders import load_signer_of_new_key
+from taf.api.yubikey import _resolve_slot
+from taf.signers.keystore import get_key_name, load_signer_from_private_keystore
+from taf.signers.loaders import load_yubikey_signer_of_new_key
+import taf.yubikey.yubikey as yk
 from taf.api.utils._conf import enter_keystore_path, find_keystore
 from taf.auth_repo import AuthenticationRepository
 from taf.constants import (
@@ -493,7 +495,9 @@ def rotate_signing_key(
     path: str,
     pin_manager: PinManager,
     key_id: str,
-    pub_key_path: Optional[str] = None,
+    new_key_path: Optional[str] = None,
+    new_key_serial: Optional[int] = None,
+    new_key_slot: Optional[str] = None,
     roles: Optional[List[str]] = None,
     keystore: Optional[str] = None,
     push: Optional[bool] = True,
@@ -514,7 +518,10 @@ def rotate_signing_key(
         path: Path to the authentication repository.
         roles: A list of roles whose key is rotated. All roles of the old key by default.
         key_id: id of the key to be removed
-        pub_key_path (optional): path to the file containing the public component of the new key.
+        new_key_path (optional): Path to the keystore file of the new key.
+        new_key_serial (optional): Serial number of the YubiKey that holds the new key.
+        new_key_slot (optional): PIV slot of that YubiKey that holds the new key.
+            Either new_key_path or both new_key_serial and new_key_slot are needed.
         keystore (optional): Location of the keystore files.
         commit (optional): Indicates if the changes should be committed and pushed automatically.
         push (optional): Flag specifying whether to push to remote.
@@ -528,7 +535,12 @@ def rotate_signing_key(
         None
     """
 
-    pub_key = _load_pub_key_from_file(pub_key_path, scheme)
+    if (new_key_path is None) == (new_key_serial is None and new_key_slot is None):
+        raise TAFError(
+            "Specify either the new key's keystore file or its YubiKey's serial and slot"
+        )
+    if new_key_path is None and (new_key_serial is None or new_key_slot is None):
+        raise TAFError("Specify both the serial and the slot of the new key's YubiKey")
     auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
     roles_given = bool(roles)
     if not roles:
@@ -547,6 +559,19 @@ def rotate_signing_key(
         raise TAFError(
             f"Old key is not a signing key of role(s) {', '.join(roles_without_old_key)}"
         )
+    if new_key_path is not None:
+        new_signer = load_signer_from_private_keystore(
+            Path(new_key_path).parent, Path(new_key_path).name, scheme
+        )
+        pub_key = new_signer.public_key
+    else:
+        yk.verify_yk_inserted(new_key_serial, "the new signing key's")
+        pub_key = get_sslib_key_from_value(
+            yk.export_piv_pub_key(
+                serial=new_key_serial, slot=_resolve_slot(str(new_key_slot))
+            ),
+            scheme,
+        )
     roles_with_new_key = [
         role for role in roles if auth_repo.is_valid_metadata_key(role, pub_key)
     ]
@@ -564,7 +589,8 @@ def rotate_signing_key(
         )
     ):
         return
-    new_signer = load_signer_of_new_key(auth_repo, roles, pub_key, keystore)
+    if new_key_path is None:
+        new_signer = load_yubikey_signer_of_new_key(auth_repo, roles, pub_key)
 
     with manage_repo_and_signers(
         auth_repo,

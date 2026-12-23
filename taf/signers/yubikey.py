@@ -129,8 +129,7 @@ class YubiKeyStorage(KeyStorage):
     """YubiKeys. If insert is True, asks the user to insert
     them, otherwise only reads the ones that are already inserted. Sets up the
     keys of a new role on YubiKeys, or reuses keys that are already on them.
-    yubikeys_data holds the keys description's YubiKeys, by name.
-    prompt_message replaces the default request to insert a YubiKey."""
+    yubikeys_data holds the keys description's YubiKeys, by name."""
 
     name = "YubiKey"
 
@@ -141,14 +140,12 @@ class YubiKeyStorage(KeyStorage):
         key_id_pins: Optional[Dict] = None,
         certs_dir: Optional[Union[Path, str]] = None,
         yubikeys_data: Optional[Dict[str, UserKeyData]] = None,
-        prompt_message: Optional[str] = None,
     ):
         self.taf_repo = taf_repo
         self.insert = insert
         self.key_id_pins = key_id_pins
         self.certs_dir = certs_dir
         self.yubikeys_data = yubikeys_data
-        self.prompt_message = prompt_message
         self.priority = 20 if insert else 10
         self.input_needed = InputNeeded.DEVICE if insert else InputNeeded.SECRET
         self.repeat = insert
@@ -167,7 +164,6 @@ class YubiKeyStorage(KeyStorage):
             hide_threshold_message=threshold_reached,
             key_id_pins=self.key_id_pins,
             keys=keys,
-            prompt_message=self.prompt_message,
         )
         return signers
 
@@ -320,7 +316,6 @@ def _load_yubikeys(
     hide_threshold_message: bool,
     key_id_pins: Optional[Dict] = None,
     keys: Optional[List[SSlibKey]] = None,
-    prompt_message: Optional[str] = None,
 ):
     """
     Loads YubiKeys for a specified role using given key names and manages the interaction process.
@@ -346,7 +341,6 @@ def _load_yubikeys(
         hide_threshold_message=hide_threshold_message,
         key_id_pins=key_id_pins,
         keys=keys,
-        prompt_message=prompt_message,
     )
     taf_logger.debug(
         f"yubikey_prompt returned: {yubikeys if yubikeys else 'No YubiKeys loaded'}"
