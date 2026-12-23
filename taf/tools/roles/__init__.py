@@ -17,7 +17,6 @@ from taf.tools.cli import catch_cli_exception, common_repo_edit_options, find_re
 
 from taf.api.roles import add_role_paths
 from taf.tools.repo import pin_managed
-from taf.tools.yubikey import SETUP_SLOT_NAMES
 from taf.tuf.keys import RSA_SCHEMES
 
 
@@ -419,9 +418,8 @@ def rotate_signing_key_command():
     )
     @click.option(
         "--new-key-slot",
-        type=click.Choice(SETUP_SLOT_NAMES),
         default=None,
-        help="PIV slot of the YubiKey that holds the new key",
+        help="PIV slot of the YubiKey that holds the new key, e.g. SIGNATURE",
     )
     @click.option(
         "--scheme",

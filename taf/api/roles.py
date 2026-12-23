@@ -22,10 +22,8 @@ from taf.keys import (
     get_metadata_key_info,
     load_sorted_keys_of_new_roles,
 )
-from taf.api.yubikey import _resolve_slot
 from taf.signers.keystore import get_key_name, load_signer_from_private_keystore
 from taf.signers.loaders import load_yubikey_signer_of_new_key
-import taf.yubikey.yubikey as yk
 from taf.api.utils._conf import enter_keystore_path, find_keystore
 from taf.auth_repo import AuthenticationRepository
 from taf.constants import (
@@ -565,6 +563,9 @@ def rotate_signing_key(
         )
         pub_key = new_signer.public_key
     else:
+        from taf.api.yubikey import _resolve_slot
+        import taf.yubikey.yubikey as yk
+
         yk.verify_yk_inserted(new_key_serial, "the new signing key's")
         pub_key = get_sslib_key_from_value(
             yk.export_piv_pub_key(
