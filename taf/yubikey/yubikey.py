@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from taf.api.utils._conf import find_taf_directory
-from taf.constants import DEFAULT_RSA_KEY_SIZE
+from taf.constants import DEFAULT_RSA_KEY_SIZE, YUBIKEY_CERTIFICATE_END_DATE
 from taf.tuf.keys import (
     _get_legacy_keyid,
     get_metadata_key,
@@ -55,8 +55,6 @@ from taf.utils import get_pin_for
 from taf.log import taf_logger
 
 from securesystemslib.signer._key import SSlibKey
-
-EXPIRATION_INTERVAL = 36500
 
 # Retired slots (RETIRED1-RETIRED20) are reserved for key history/decryption, not signing.
 SETUP_SLOTS = {SLOT.SIGNATURE, SLOT.AUTHENTICATION, SLOT.KEY_MANAGEMENT, SLOT.CARD_AUTH}
@@ -963,7 +961,6 @@ def setup(
     pin,
     serial,
     cert_cn,
-    cert_exp_days=365,
     private_key_pem=None,
     key_size=None,
     slot=SLOT.SIGNATURE,
@@ -976,7 +973,6 @@ def setup(
 
     Args:
         - cert_cn(str): x509 common name
-        - cert_exp_days(int): x509 expiration (in days from now)
         - private_key_pem(str): Private key in PEM format. If given, it will be
                                 imported to Yubikey. Otherwise the YubiKey
                                 generates the key, so it never leaves it.
@@ -1046,9 +1042,6 @@ def setup(
             taf_logger.debug(f"Placing key in {slot.name} slot...")
             ctrl.put_key(slot, private_key, PIN_POLICY.ALWAYS)
 
-        now = datetime.datetime.now()
-        valid_to = now + datetime.timedelta(days=cert_exp_days)
-
         taf_logger.debug("Generating and importing self-signed certificate...")
         name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, cert_cn)])
         builder = (
@@ -1057,8 +1050,8 @@ def setup(
             .issuer_name(name)
             .public_key(pub_key)
             .serial_number(x509.random_serial_number())
-            .not_valid_before(now)
-            .not_valid_after(valid_to)
+            .not_valid_before(datetime.datetime.now())
+            .not_valid_after(YUBIKEY_CERTIFICATE_END_DATE)
         )
         if private_key is None:
             # the key's PIN policy asks for the PIN right before each use
@@ -1100,7 +1093,6 @@ def setup_new_yubikey(
         pin,
         serial,
         cert_cn,
-        cert_exp_days=EXPIRATION_INTERVAL,
         scheme=scheme,
         key_size=key_size,
         slot=slot,

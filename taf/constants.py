@@ -35,9 +35,8 @@ class RoleSetupParams:
 
 DEFAULT_ROLE_SETUP_PARAMS = RoleSetupParams()
 
-# Yubikey x509 certificate expiration interval
-EXPIRATION_INTERVAL = 36500
-
-YUBIKEY_EXPIRATION_DATE = datetime.datetime.now() + datetime.timedelta(
-    days=EXPIRATION_INTERVAL
+# end date of the certificates of YubiKey keys, which RFC 5280 defines as
+# no expiration date
+YUBIKEY_CERTIFICATE_END_DATE = datetime.datetime(
+    9999, 12, 31, 23, 59, 59, tzinfo=datetime.timezone.utc
 )

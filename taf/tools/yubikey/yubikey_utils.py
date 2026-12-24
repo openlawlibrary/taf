@@ -5,20 +5,20 @@ from contextlib import contextmanager
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
 from taf.signers.keystore import create_signer_from_keystore_file
-from ykman.piv import OBJECT_ID_PIVMAN_PROTECTED_DATA, _dummy_key
-from yubikit.core import Version
+from ykman.piv import KEY_TYPE, OBJECT_ID_PIVMAN_PROTECTED_DATA
+from yubikit.core import NotSupportedError, Version
 from yubikit.core.smartcard import ApduError, SW
 from yubikit.piv import (
     DEFAULT_MANAGEMENT_KEY,
     SLOT,
     InvalidPinError,
-    _do_check_key_support,
 )
 
 VALID_PIN = "123456"
 WRONG_PIN = "111111"
+KEY_TYPES_NEEDING_FIRMWARE_5_7 = (KEY_TYPE.RSA3072, KEY_TYPE.RSA4096, KEY_TYPE.ED25519)
 
 # serial -> FakeYubiKey, supports multiple inserted at once
 INSERTED_YUBIKEYS: dict = {}
@@ -117,14 +117,10 @@ class FakePivController:
     def check_key_support(
         self, key_type, pin_policy, touch_policy, generate, fips_restrictions=False
     ):
-        _do_check_key_support(
-            self.version,
-            key_type,
-            pin_policy,
-            touch_policy,
-            generate,
-            fips_restrictions,
-        )
+        if key_type in KEY_TYPES_NEEDING_FIRMWARE_5_7 and self.version < Version(
+            5, 7, 0
+        ):
+            raise NotSupportedError(f"{key_type.name} requires YubiKey 5.7 or later")
 
     @property
     def driver(self):
@@ -169,7 +165,14 @@ class FakePivController:
 
     def generate_key(self, slot, key_type, pin_policy=None, touch_policy=None):
         self.check_key_support(key_type, pin_policy, touch_policy, True)
-        private_key = _dummy_key(key_type)
+        if key_type == KEY_TYPE.ECCP256:
+            private_key = ec.generate_private_key(ec.SECP256R1())
+        elif key_type == KEY_TYPE.ECCP384:
+            private_key = ec.generate_private_key(ec.SECP384R1())
+        elif key_type == KEY_TYPE.ED25519:
+            private_key = ed25519.Ed25519PrivateKey.generate()
+        else:
+            private_key = rsa.generate_private_key(65537, key_type.bit_len)
         self.put_key(slot, private_key)
         return private_key.public_key()
 
