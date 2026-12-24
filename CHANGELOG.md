@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning][semver].
 - `taf keystore generate` asks before overwriting key files ([839])
 - Keystore paths can't contain '#' or '?' ([839])
 - Improve the signing user experience, e.g. ask for another keystore when keys can't be loaded ([839])
+- `taf roles rotate-key` makes one commit, `--commit-msg` replaces `--add-commit-msg` and `--revoke-commit-msg`, `--new-key-path` or `--new-key-serial` and `--new-key-slot` replace `--pub-key-path` ([858])
+- Ask whether to load more keys only when that needs a YubiKey to be inserted ([858])
 
 ### Removed
 
@@ -32,6 +34,12 @@ and this project adheres to [Semantic Versioning][semver].
 ### Fixed
 
 - List unauthenticated target commits as commit strings in the update output, so lifecycle scripts can run again ([860])
+- `taf roles rotate-key` adds the new key and signs with it before revoking the old key, rotates the key in every role it signs, and works with `--no-commit` and with a remote ([858])
+- Keep a rotated key's position, so that keys without a name keep their names ([858])
+- `taf roles rotate-key` doesn't shorten an expiration date that is later than the default ([858])
+- Undo metadata changes when a command is stopped with Ctrl+C ([858])
+- Report an inserted YubiKey as skipped once per command, not for every role it does not sign ([858])
+- Load a YubiKey's other keys of a role after one of its keys was loaded for that role ([858])
 - Check attrs classes with mypy and list `attrs` as a dependency ([856])
 - Target branches added by an update are no longer reported as out of sync with the remote ([855])
 - Match exact ref in `get_last_remote_commit` ([855])
@@ -48,6 +56,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
 [860]: https://github.com/openlawlibrary/taf/pull/860
+[858]: https://github.com/openlawlibrary/taf/pull/858
 [857]: https://github.com/openlawlibrary/taf/pull/857
 [856]: https://github.com/openlawlibrary/taf/pull/856
 [855]: https://github.com/openlawlibrary/taf/pull/855
