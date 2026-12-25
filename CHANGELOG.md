@@ -16,8 +16,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Changed
 
-- New YubiKey keys are generated on the YubiKey, so their private keys never leave it
-- Certificates of YubiKey keys don't expire
+- New YubiKey keys are generated on the YubiKey, so their private keys never leave it ([862])
+- Certificates of YubiKey keys don't expire ([862])
 - Refuse duplicate keys, NaN and infinite numbers in signed JSON files ([857])
 - Upgrade to python-tuf 7, securesystemslib 1.6, yubikey-manager 5.9 and cryptography 50 ([838], [839])
 - Generating a key and adding an RSA key need a signing scheme (`--scheme`) ([839])
@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Use the re-entered PIN after a PIN mismatch ([839])
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
+[862]: https://github.com/openlawlibrary/taf/pull/862
 [860]: https://github.com/openlawlibrary/taf/pull/860
 [858]: https://github.com/openlawlibrary/taf/pull/858
 [857]: https://github.com/openlawlibrary/taf/pull/857
