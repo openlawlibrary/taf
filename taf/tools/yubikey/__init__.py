@@ -12,8 +12,12 @@ from taf.exceptions import KeystoreError, TAFError, YubikeyError
 from taf.repository_utils import find_valid_repository
 from taf.tools.cli import catch_cli_exception
 from taf.tools.repo import pin_managed
-from taf.tuf.keys import RSA_SCHEMES, YUBIKEY_SCHEMES
-from taf.yubikey.yubikey import list_connected_yubikeys, list_all_devices
+from taf.tuf.keys import RSA_SCHEMES
+from taf.yubikey.yubikey import (
+    YUBIKEY_SCHEMES,
+    list_connected_yubikeys,
+    list_all_devices,
+)
 
 SETUP_SLOT_NAMES = [s.name for s in SETUP_SLOTS]
 

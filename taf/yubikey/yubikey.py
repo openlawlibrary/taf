@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from taf.api.utils._conf import find_taf_directory
 from taf.constants import DEFAULT_RSA_KEY_SIZE, YUBIKEY_CERTIFICATE_END_DATE
 from taf.tuf.keys import (
+    RSA_SCHEMES,
     _get_legacy_keyid,
     get_metadata_key,
     get_public_key_pem,
@@ -58,12 +59,15 @@ from securesystemslib.signer._key import SSlibKey
 
 # Retired slots (RETIRED1-RETIRED20) are reserved for key history/decryption, not signing.
 SETUP_SLOTS = {SLOT.SIGNATURE, SLOT.AUTHENTICATION, SLOT.KEY_MANAGEMENT, SLOT.CARD_AUTH}
-# PIV key types of the schemes of YubiKey keys that are not RSA keys
+# PIV key type of each scheme of a YubiKey key that is not an RSA key. The type
+# of an RSA key depends on its size
 PIV_KEY_TYPE_OF_SCHEME = {
     "ecdsa-sha2-nistp256": KEY_TYPE.ECCP256,
     "ecdsa-sha2-nistp384": KEY_TYPE.ECCP384,
     "ed25519": KEY_TYPE.ED25519,
 }
+# schemes of the keys YubiKeys can hold
+YUBIKEY_SCHEMES = sorted(RSA_SCHEMES + list(PIV_KEY_TYPE_OF_SCHEME))
 
 
 def raise_yubikey_err(msg: Optional[str] = None) -> Callable:

@@ -5,12 +5,16 @@ from contextlib import contextmanager
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+from taf.constants import DEFAULT_RSA_SIGNATURE_SCHEME
 from taf.signers.keystore import create_signer_from_keystore_file
+from taf.tuf.keys import generate_keypair
+from taf.yubikey.yubikey import PIV_KEY_TYPE_OF_SCHEME
 from ykman.piv import KEY_TYPE, OBJECT_ID_PIVMAN_PROTECTED_DATA
 from yubikit.core import NotSupportedError, Version
 from yubikit.core.smartcard import ApduError, SW
 from yubikit.piv import (
+    ALGORITHM,
     DEFAULT_MANAGEMENT_KEY,
     SLOT,
     InvalidPinError,
@@ -165,14 +169,17 @@ class FakePivController:
 
     def generate_key(self, slot, key_type, pin_policy=None, touch_policy=None):
         self.check_key_support(key_type, pin_policy, touch_policy, True)
-        if key_type == KEY_TYPE.ECCP256:
-            private_key = ec.generate_private_key(ec.SECP256R1())
-        elif key_type == KEY_TYPE.ECCP384:
-            private_key = ec.generate_private_key(ec.SECP384R1())
-        elif key_type == KEY_TYPE.ED25519:
-            private_key = ed25519.Ed25519PrivateKey.generate()
+        if key_type.algorithm == ALGORITHM.RSA:
+            private_pem, _ = generate_keypair(
+                DEFAULT_RSA_SIGNATURE_SCHEME, key_type.bit_len
+            )
         else:
-            private_key = rsa.generate_private_key(65537, key_type.bit_len)
+            scheme_of_key_type = {
+                piv_key_type: scheme
+                for scheme, piv_key_type in PIV_KEY_TYPE_OF_SCHEME.items()
+            }
+            private_pem, _ = generate_keypair(scheme_of_key_type[key_type])
+        private_key = serialization.load_pem_private_key(private_pem, None)
         self.put_key(slot, private_key)
         return private_key.public_key()
 
