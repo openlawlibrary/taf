@@ -605,26 +605,42 @@ def rotate_signing_key(
         commit_msg=commit_msg,
     ):
         # loaded here so that a keystore the user enters is used for the
-        # roles' signers too
+        # roles' signers too. Rotated roles are loaded after the old key is
+        # revoked, except root, whose next version needs its current keys
         keystore_path = load_signers_of_roles(
-            auth_repo, list(auth_repo.find_parents_of_roles(roles)), keystore
+            auth_repo,
+            [
+                role
+                for role in auth_repo.find_parents_of_roles(roles)
+                if role == "root" or role not in roles
+            ],
+            keystore,
         )
         old_key_positions = {
             role: auth_repo.get_keyids_of_role(role).index(key_id) for role in roles
         }
-        added_keys, _, _ = auth_repo.add_metadata_keys(
-            {role: [pub_key] for role in roles}
-        )
-        # give each metadata file only one new version
-        auth_repo.add_to_open_metadata(
-            [
-                *auth_repo.find_parents_of_roles(list(added_keys)),
-                "snapshot",
-                "timestamp",
+        # a rotated parent gets the new key before its delegated roles do, so
+        # that it can sign the change to their keys with the new key
+        roles_without_new_key = list(roles)
+        while roles_without_new_key:
+            next_roles = [
+                role
+                for role in roles_without_new_key
+                if role in MAIN_ROLES
+                or auth_repo.find_delegated_roles_parent(role)
+                not in roles_without_new_key
             ]
-        )
+            auth_repo.add_metadata_keys({role: [pub_key] for role in next_roles})
+            # give each metadata file only one new version
+            auth_repo.add_to_open_metadata(
+                list(auth_repo.find_parents_of_roles(next_roles))
+            )
+            auth_repo.add_signers_to_cache({role: [new_signer] for role in next_roles})
+            roles_without_new_key = [
+                role for role in roles_without_new_key if role not in next_roles
+            ]
+        auth_repo.add_to_open_metadata(["snapshot", "timestamp"])
 
-        auth_repo.add_signers_to_cache({role: [new_signer] for role in roles})
         auth_repo.revoke_metadata_key(key_id=key_id, roles=roles)
         # so that the other keys keep their positions, which unnamed keys
         # are named after
