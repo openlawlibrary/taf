@@ -17,6 +17,7 @@ from taf.tuf.repository import (
 )
 from taf.constants import INFO_JSON_PATH, KEYS_MAPPING_PATH
 from taf.exceptions import TAFError
+from taf.targets_reader import PreV1TargetsReader, SignedRef
 from taf.yubikey.yubikey_manager import PinManager
 from taf.utils import parse_strict_json
 
@@ -259,6 +260,20 @@ class AuthenticationRepository(GitRepository):
             return self.safely_get_json(commit, target_path)
         else:
             return self.get_json(commit, target_path)
+
+    def get_signed_refs(
+        self,
+        repo_name: str,
+        commit: Commitish,
+        default_branch: Optional[str] = None,
+    ) -> List[SignedRef]:
+        """
+        The refs of a data repo that are signed at `commit`. See
+        `PreV1TargetsReader.get_signed_refs` for `default_branch`.
+        """
+        return PreV1TargetsReader(self).get_signed_refs(
+            repo_name, commit, default_branch
+        )
 
     def get_metadata(
         self, role: str, commit: Optional[Commitish] = None, safely: bool = True

@@ -10,6 +10,7 @@ from taf.tests.test_updater.conftest import (
     break_all_signed_files,
     update_auth_repo_without_committing,
     update_target_repo_without_committing,
+    remove_branch_from_target_files,
     remove_last_validated_commit,
     INVALID_AUTH_COMMIT_RESET_ERROR,
     UNCOMMITTED_CHANGES_RESET_PATTERN,
@@ -682,3 +683,34 @@ def test_reset_repo_unreadable_commit_not_on_default_branch_expect_fail(
     with pytest.raises(ResetFailedError, match="not found on branch"):
         reset_repository(client_auth_repo, commit_on_other_branch, False, False)
     assert client_auth_repo.head_commit() == commit_before_reset
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [
+        {
+            "targets_config": [{"name": "target1"}, {"name": "target2"}],
+        },
+    ],
+    indirect=True,
+)
+def test_reset_to_target_files_without_branch(origin_auth_repo, client_dir):
+    clone_repositories(origin_auth_repo, client_dir)
+    setup_manager = SetupManager(origin_auth_repo)
+    setup_manager.add_task(remove_branch_from_target_files)
+    setup_manager.add_task(add_valid_target_commits)
+    setup_manager.execute_tasks()
+    update_and_check_commit_shas(OperationType.UPDATE, origin_auth_repo, client_dir)
+    client_auth_repo = AuthenticationRepository(client_dir, origin_auth_repo.name)
+    commit = client_auth_repo.all_commits_on_branch()[-2]
+    target_repos = load_target_repositories(client_auth_repo)
+
+    result = reset_repository(client_auth_repo, commit, False, False)
+
+    target_commits = {
+        name: Commitish.from_hash(client_auth_repo.get_target(name, commit)["commit"])
+        for name in target_repos
+    }
+    assert_reset_successful(
+        result, client_auth_repo, commit, target_repos, target_commits
+    )

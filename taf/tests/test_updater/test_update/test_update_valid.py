@@ -9,6 +9,7 @@ from taf.tests.test_updater.conftest import (
     add_valid_target_commits,
     add_valid_unauthenticated_commits,
     create_new_target_orphan_branches,
+    remove_branch_from_target_files,
     remove_commits,
     remove_last_validated_commit,
     remove_last_validated_data,
@@ -922,3 +923,24 @@ def test_update_after_update_with_exclude_with_invalid_commits(
         client_dir,
         expected_repo_type=expected_repo_type,
     )
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [
+        {
+            "targets_config": [{"name": "target1"}, {"name": "target2"}],
+        },
+    ],
+    indirect=True,
+)
+def test_update_from_target_files_without_branch(origin_auth_repo, client_dir):
+    setup_manager = SetupManager(origin_auth_repo)
+    setup_manager.add_task(remove_branch_from_target_files)
+    setup_manager.execute_tasks()
+    clone_repositories(origin_auth_repo, client_dir)
+
+    setup_manager.add_task(add_valid_target_commits)
+    setup_manager.execute_tasks()
+
+    update_and_check_commit_shas(OperationType.UPDATE, origin_auth_repo, client_dir)

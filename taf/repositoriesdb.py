@@ -418,17 +418,11 @@ def _get_target_default_branch(
     Otherwise, when no branch key is found under signed targets, the default branch is inherited from authentication repository.
     """
     try:
-        target = auth_repo.get_target(name, commit)
-        if target is None:
-            default_branch = None
-        else:
-            default_branch = target.get("branch")
+        signed_refs = auth_repo.get_signed_refs(name, commit)
     except (KeyError, AttributeError):
-        default_branch = None
-
-    if default_branch is None:
-        default_branch = auth_repo.default_branch
-    return default_branch
+        signed_refs = []
+    signed_branch = signed_refs[0].ref if signed_refs else None
+    return signed_branch or auth_repo.default_branch
 
 
 def get_repositories_by_expression(

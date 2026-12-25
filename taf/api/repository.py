@@ -332,29 +332,28 @@ def reset_repository(
 
         # Reset target repos:
         for repo_name, repo in target_repos.items():
-            target = auth_repo.get_target(repo_name, auth_commit)
-            if target is None:
+            signed_refs = auth_repo.get_signed_refs(repo_name, auth_commit)
+            if not signed_refs:
                 raise ResetFailedError(
                     f"Target repository {repo_name} could not be loaded, aborting reset."
                 )
 
-            target_branch = target["branch"]
-            target_commit = Commitish.from_hash(target["commit"])
+            for signed_ref in signed_refs:
+                branch = signed_ref.ref or repo.get_default_branch()
+                if bare:
+                    # Set HEAD to the target branch, since checkout is not possible in bare repo:
+                    repo._git(f"symbolic-ref HEAD refs/heads/{branch}")
+                else:
+                    if force:
+                        # Remove uncommited changes and untracked files if any
+                        auth_repo.clean_and_reset()
+                    repo.checkout_branch(branch)
 
-            if bare:
-                # Set HEAD to the target branch, since checkout is not possible in bare repo:
-                repo._git(f"symbolic-ref HEAD refs/heads/{target_branch}")
-            else:
-                if force:
-                    # Remove uncommited changes and untracked files if any
-                    auth_repo.clean_and_reset()
-                repo.checkout_branch(target_branch)
-
-            # Reset to the specified commit
-            repo.reset_to_commit(target_commit, hard=False if bare else True)
-            taf_logger.info(
-                f"{repo_name} successfully reset to commit {target_commit.hash}"
-            )
+                # Reset to the specified commit
+                repo.reset_to_commit(signed_ref.commit, hard=False if bare else True)
+                taf_logger.info(
+                    f"{repo_name} successfully reset to commit {signed_ref.commit.hash}"
+                )
 
             # Override LVC:
             if should_override_lvc:
@@ -397,18 +396,19 @@ def _perform_checks(
     # Handle target repos:
     # Perform checks for each target repo:
     for repo_name, repo in target_repos.items():
-        target = auth_repo.get_target(repo_name, auth_commit)
+        signed_refs = auth_repo.get_signed_refs(
+            repo_name, auth_commit, repo.default_branch
+        )
         # Fail early if target repo can't be loaded:
-        if target is None:
+        if not signed_refs:
             raise ResetFailedError(f"Error, target {repo_name} could not be loaded!")
 
         # Fail early if the target commit is not on the target branch:
-        target_branch = target["branch"]
-        target_commit = Commitish.from_hash(target["commit"])
-        if target_commit not in repo.all_commits_on_branch(target_branch):
-            raise ResetFailedError(
-                f"Target repo {repo.name} commit {target_commit.hash} not found on branch ({target_branch})."
-            )
+        for signed_ref in signed_refs:
+            if signed_ref.commit not in repo.all_commits_on_branch(signed_ref.ref):
+                raise ResetFailedError(
+                    f"Target repo {repo.name} commit {signed_ref.commit.hash} not found on branch ({signed_ref.ref})."
+                )
 
         if not bare and not force:
             # Fail early if there are uncommited changes or unstaged files
