@@ -10,6 +10,7 @@ from taf.api.utils._conf import (
     enter_keystore_path,
     find_keystore,
     find_taf_directory,
+    read_keys_name_mapping,
 )
 from taf.auth_repo import AuthenticationRepository
 from taf.config import load_config
@@ -21,11 +22,12 @@ from taf.exceptions import (
     TAFError,
 )
 from taf.signers.keystore import check_keystore_has_keys
-from taf.signers.loaders import load_signers
+from taf.signers.loaders import load_signers, log_unused_yubikeys
 from taf.messages import git_commit_message
 from taf.constants import METADATA_DIRECTORY_NAME
 from taf.log import taf_logger
 from taf.tuf.keys import _get_legacy_keyid
+from taf.yubikey.yubikey_manager import PinManager
 
 
 def key_management(
@@ -197,6 +199,7 @@ def _setup_auth_repo_and_signers(
             )
             auth_repo.add_signers_to_cache({role: signers})
 
+    log_unused_yubikeys(auth_repo)
     return auth_repo
 
 
@@ -301,18 +304,6 @@ def _map_keynames_to_keyids(
     return key_id_pins
 
 
-@contextmanager
-def transactional_execution(auth_repo):
-    initial_commit = auth_repo.head_commit()
-    try:
-        yield
-    except PushFailedError:
-        pass
-    except Exception:
-        auth_repo.reset_to_commit(initial_commit, hard=True)
-        raise
-
-
 def _checked_keystore(keystore: Path) -> Path:
     """Return keystore if it holds keys, otherwise another keystore that the
     user enters, see _enter_another_keystore"""
@@ -339,21 +330,73 @@ def _enter_another_keystore(error_message: str) -> Optional[Path]:
     return Path(entered_keystore) if entered_keystore else None
 
 
+def load_signers_of_roles(
+    auth_repo: AuthenticationRepository,
+    roles: List[str],
+    keystore: Optional[Union[str, Path]] = None,
+    ask_to_load_more: bool = False,
+) -> Optional[Union[str, Path]]:
+    """Load the signers of the roles that don't have a threshold of signers in
+    the signer cache yet, root first, and add them to the cache. Signers that
+    are already in the cache are not loaded again. If a role's signers can't be
+    loaded, ask for another keystore. If ask_to_load_more is True, all roles are
+    loaded and the user is asked whether to load more keys of a role as soon as
+    its threshold is reached. Return the keystore that was used last, which is
+    the one the user entered if they entered one"""
+    if not ask_to_load_more:
+        roles = [role for role in roles if not auth_repo.check_if_keys_loaded(role)]
+    if not roles:
+        return keystore
+    if not keystore:
+        keystore_path = find_keystore(auth_repo.path)
+    else:
+        keystore_path = _checked_keystore(Path(keystore))
+    for role in sorted(roles, key=role_priority):
+        signers, keystore_path = _load_signers_or_enter_keystore(
+            auth_repo, role, keystore_path, ask_to_load_more
+        )
+        auth_repo.add_signers_to_cache({role: signers})
+    return keystore_path
+
+
 def _load_signers_or_enter_keystore(
-    auth_repo: AuthenticationRepository, role: str, keystore: Optional[Path]
+    auth_repo: AuthenticationRepository,
+    role: str,
+    keystore: Optional[Path],
+    ask_to_load_more: bool = False,
 ) -> Tuple[List, Optional[Path]]:
     """Load the signers of role. If they can't be loaded, ask for another
     keystore, see _enter_another_keystore, until the user says no. Return the
     signers and the keystore they were loaded with"""
     while True:
         try:
-            return load_signers(auth_repo, role, keystore=keystore), keystore
+            loaded_signers = list(auth_repo.signer_cache.get(role, {}).values())
+            signers = load_signers(
+                auth_repo,
+                role,
+                keystore=keystore,
+                loaded_signers=loaded_signers,
+                ask_to_load_more=ask_to_load_more,
+            )
+            return signers, keystore
         except SigningError as e:
             message = f"{e} from keystore {keystore.resolve()}" if keystore else str(e)
             entered_keystore = _enter_another_keystore(message)
             if entered_keystore is None:
                 raise
             keystore = _checked_keystore(entered_keystore)
+
+
+def load_auth_repo_with_key_names(
+    path: Union[str, Path],
+    pin_manager: PinManager,
+    keys_description: Optional[Union[str, Path, Dict]] = None,
+) -> AuthenticationRepository:
+    """Return the authentication repository at path, with the names of the
+    keys listed in keys_description"""
+    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
+    auth_repo.add_key_names(read_keys_name_mapping(keys_description, auth_repo))
+    return auth_repo
 
 
 @contextmanager
@@ -405,19 +448,9 @@ def manage_repo_and_signers(
         if load_snapshot_and_timestamp:
             roles_to_load.add("snapshot")
             roles_to_load.add("timestamp")
-        if roles_to_load:
-            if not keystore:
-                keystore_path = find_keystore(auth_repo.path)
-            else:
-                keystore_path = _checked_keystore(Path(keystore))
-            sorted_roles_to_load = sorted(roles_to_load, key=role_priority)
-            for role in sorted_roles_to_load:
-                if not auth_repo.check_if_keys_loaded(role):
-                    signers, keystore_path = _load_signers_or_enter_keystore(
-                        auth_repo, role, keystore_path
-                    )
-                    auth_repo.add_signers_to_cache({role: signers})
+        load_signers_of_roles(auth_repo, list(roles_to_load), keystore)
         yield
+        log_unused_yubikeys(auth_repo)
         if commit and auth_repo.something_to_commit():
             if not commit_msg and commit_key:
                 commit_msg = git_commit_message(commit_key)
@@ -427,6 +460,10 @@ def manage_repo_and_signers(
 
     except PushFailedError as e:
         taf_logger.error(e)
+        raise
+    except KeyboardInterrupt:
+        if auth_repo.is_git_repository and paths_to_reset_on_error:
+            auth_repo.restore([str(path) for path in paths_to_reset_on_error])
         raise
     except Exception as e:
         taf_logger.error(f"An error occurred: {e}")

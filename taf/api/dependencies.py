@@ -3,7 +3,7 @@ from logging import DEBUG, ERROR
 from typing import Dict, Optional
 import click
 from taf.api.targets import register_target_files
-from taf.api.utils._conf import read_keys_name_mapping
+from taf.api.api_workflow import load_auth_repo_with_key_names
 from taf.models.types import Commitish
 import taf.repositoriesdb as repositoriesdb
 from logdecorator import log_on_end, log_on_error, log_on_start
@@ -111,9 +111,7 @@ def add_dependency(
     if path is None:
         raise TAFError("Authentication repository's path not provided")
 
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
     if not auth_repo.is_git_repository_root:
         taf_logger.error(f"{path} is not a git repository!")
         return
@@ -222,9 +220,7 @@ def remove_dependency(
     if path is None:
         raise TAFError("Authentication repository's path not provided")
 
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
     if not auth_repo.is_git_repository_root:
         print(f"{path} is not a git repository!")
         return

@@ -226,6 +226,17 @@ def roles_keystore(keystore_delegations):
 
 
 @pytest.fixture
+def keystore_delegations_copy(keystore_delegations):
+    """A copy of keystore_delegations that a test can remove keys from"""
+    keystore = KEYSTORES_PATH / "keystore_delegations_copy"
+    if keystore.is_dir():
+        shutil.rmtree(keystore, onerror=on_rm_error)
+    shutil.copytree(keystore_delegations, keystore)
+    yield keystore
+    shutil.rmtree(keystore, onerror=on_rm_error)
+
+
+@pytest.fixture
 def caplog(caplog: LogCaptureFixture):
     """
     Override pytest capture logging (caplog fixture) to point to loguru logging instead.

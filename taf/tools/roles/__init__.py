@@ -406,9 +406,20 @@ def rotate_signing_key_command():
         help="A list of roles from which to rotate the key. Rotate from all by default",
     )
     @click.option(
-        "--pub-key-path",
+        "--new-key-path",
         default=None,
-        help="Path to the public key corresponding to the private key which should be registered as the role's signing key",
+        help="Path to the keystore file of the new key",
+    )
+    @click.option(
+        "--new-key-serial",
+        type=int,
+        default=None,
+        help="Serial number of the YubiKey that holds the new key",
+    )
+    @click.option(
+        "--new-key-slot",
+        default=None,
+        help="PIV slot of the YubiKey that holds the new key, e.g. SIGNATURE",
     )
     @click.option(
         "--scheme",
@@ -416,21 +427,19 @@ def rotate_signing_key_command():
         default=None,
         help="Signing scheme of the key, if it is an RSA key. An RSA key file does not record it",
     )
-    @click.option("--revoke-commit-msg", default=None, help="Revoke key commit message")
-    @click.option(
-        "--add-commit-msg", default=None, help="Add new signing key commit message"
-    )
+    @click.option("--commit-msg", default=None, help="Commit message")
     @common_repo_edit_options
     @pin_managed
     def rotate_key(
         path,
         role,
         keyid,
-        pub_key_path,
+        new_key_path,
+        new_key_serial,
+        new_key_slot,
         scheme,
         keystore,
-        revoke_commit_msg,
-        add_commit_msg,
+        commit_msg,
         pin_manager,
         keys_description,
         no_remote_check,
@@ -442,9 +451,10 @@ def rotate_signing_key_command():
             roles=role,
             key_id=keyid,
             keystore=keystore,
-            pub_key_path=pub_key_path,
-            revoke_commit_msg=revoke_commit_msg,
-            add_commit_msg=add_commit_msg,
+            new_key_path=new_key_path,
+            new_key_serial=new_key_serial,
+            new_key_slot=new_key_slot,
+            commit_msg=commit_msg,
             keys_description=keys_description,
             skip_remote_check=no_remote_check,
             commit=not no_commit,

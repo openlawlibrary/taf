@@ -405,11 +405,13 @@ def get_piv_public_keys_pem(serial=None) -> dict:
 
 
 @raise_yubikey_err("Cannot get public keys in TUF format.")
-def get_piv_public_keys_tuf(scheme=None, serial=None, taf_repo=None) -> dict:
+def get_piv_public_keys_tuf(
+    scheme=None, serial=None, taf_repo=None, known_keys=None
+) -> dict:
     """Return the public key of every occupied PIV slot on a YubiKey, in
-    TUF's key format. Keys listed in taf_repo's metadata are returned as
-    listed there. Keys that it does not list are built with scheme, and left
-    out if they can't be, like RSA keys when scheme is not given.
+    TUF's key format. Keys listed in taf_repo's metadata or in known_keys are
+    returned as listed there. Other keys are built with scheme, and left out
+    if they can't be, like RSA keys when scheme is not given.
 
     Returns:
         Dict mapping serial number to a dict of {SLOT: SSlibKey}.
@@ -419,6 +421,7 @@ def get_piv_public_keys_tuf(scheme=None, serial=None, taf_repo=None) -> dict:
     """
     taf_logger.debug(f"Extracting TUF-format public keys from serial={serial}")
     metadata_keys = taf_repo.get_metadata_keys() if taf_repo is not None else {}
+    metadata_keys.update({key.keyid: key for key in known_keys or []})
     keys: dict = {}
     for dev_serial, slot_pems in get_piv_public_keys_pem(serial=serial).items():
         dev_keys = {}
@@ -702,7 +705,10 @@ def _read_and_check_yubikeys(
     hide_already_loaded_message,
     hide_threshold_message,
     key_id_pins,
+    keys=None,
 ):
+    """Read the inserted YubiKeys and return their keys that are among keys,
+    or, if keys are not given, the keys of role listed in metadata"""
     taf_logger.debug(
         f"_read_and_check_yubikeys for role='{role}', key_names={key_names}, retrying={retrying}"
     )
@@ -731,55 +737,61 @@ def _read_and_check_yubikeys(
     all_loaded = True
 
     for index, serial_num in enumerate(serials):
-        if not taf_repo.yubikey_store.is_loaded_for_role(serial_num, role):
-            all_loaded = False
-            # a device can hold more than one key valid for this role (one
-            # per slot) - collect them all instead of stopping at the first
-            # match. SIGNATURE is checked first to match prior behavior.
-            device_keys = get_piv_public_keys_tuf(
-                serial=serial_num, taf_repo=taf_repo
-            ).get(serial_num, {})
-            ordered_slots = [SLOT.SIGNATURE] + [
-                s for s in device_keys if s != SLOT.SIGNATURE
-            ]
-            found_valid_key = False
-            for candidate_slot in ordered_slots:
-                public_key = device_keys.get(candidate_slot)
-                if public_key is None:
-                    continue
-                if not (
-                    role is None
-                    or taf_repo is None
-                    or taf_repo.is_valid_metadata_yubikey(role, public_key)
-                ):
-                    continue
-                slot = candidate_slot
+        # a device can hold more than one key valid for this role (one
+        # per slot) - collect them all instead of stopping at the first
+        # match. SIGNATURE is checked first to match prior behavior.
+        device_keys = get_piv_public_keys_tuf(
+            serial=serial_num, taf_repo=taf_repo, known_keys=keys
+        ).get(serial_num, {})
+        ordered_slots = [SLOT.SIGNATURE] + [
+            s for s in device_keys if s != SLOT.SIGNATURE
+        ]
+        found_valid_key = False
+        for candidate_slot in ordered_slots:
+            public_key = device_keys.get(candidate_slot)
+            if public_key is None:
+                continue
+            if role in taf_repo.yubikey_store.get_roles_of_key(serial_num, public_key):
                 found_valid_key = True
+                continue
+            if keys is not None:
+                if public_key.keyid not in {key.keyid for key in keys}:
+                    continue
+            elif not (
+                role is None
+                or taf_repo is None
+                or taf_repo.is_valid_metadata_yubikey(role, public_key)
+            ):
+                continue
+            found_valid_key = True
+            all_loaded = False
+            slot = candidate_slot
 
-                key_name = (
-                    taf_repo.keys_name_mappings.get(public_key.keyid)
-                    or f"{serial_num}-{slot.name}"
-                )
-                taf_logger.debug(
-                    f"Potential YubiKey with serial={serial_num}, associated key_name='{key_name}', slot={slot}."
-                )
-                _load_device_key(
-                    pin_manager,
-                    taf_repo,
-                    serial_num,
-                    public_key,
-                    key_name,
-                    role,
-                    slot,
-                    pin_confirm,
-                    pin_repeat,
-                    key_id_pins,
-                )
-                yubikeys.append((public_key, serial_num, key_name, slot))
+            key_name = (
+                taf_repo.keys_name_mappings.get(public_key.keyid)
+                or f"{serial_num}-{slot.name}"
+            )
+            taf_logger.debug(
+                f"Potential YubiKey with serial={serial_num}, associated key_name='{key_name}', slot={slot}."
+            )
+            _load_device_key(
+                pin_manager,
+                taf_repo,
+                serial_num,
+                public_key,
+                key_name,
+                role,
+                slot,
+                pin_confirm,
+                pin_repeat,
+                key_id_pins,
+            )
+            yubikeys.append((public_key, serial_num, key_name, slot))
 
-            if not found_valid_key:
-                invalid_keys.append(serial_num)
-                taf_logger.debug(f"Serial={serial_num} not valid for role='{role}'.")
+        if not found_valid_key:
+            all_loaded = False
+            invalid_keys.append(serial_num)
+            taf_logger.debug(f"Serial={serial_num} not valid for role='{role}'.")
 
     if not hide_already_loaded_message and all_loaded:
         print("All inserted YubiKeys already loaded")
@@ -787,13 +799,17 @@ def _read_and_check_yubikeys(
             f"All YubiKeys inserted were already loaded for role='{role}'."
         )
 
-    if invalid_keys:
+    if invalid_keys and retrying and not yubikeys:
         taf_logger.log(
             "NOTICE",
             f"YubiKey(s) with serial(s) {', '.join(str(s) for s in invalid_keys)} "
-            f"do not hold a signing key for role '{role}' and were skipped for this "
-            "role - they may still be used to sign other roles in this run.",
+            f"do not hold a signing key for role '{role}' and were skipped.",
         )
+        if taf_repo is not None:
+            taf_repo.yubikey_store.add_reported_serials(invalid_keys)
+    elif invalid_keys and taf_repo is not None:
+        # they may hold keys of a role that is loaded later
+        taf_repo.yubikey_store.add_skipped_serials(invalid_keys)
 
     return yubikeys
 
@@ -1135,10 +1151,11 @@ def yubikey_prompt(
     yubikeys_to_skip=None,
     key_id_pins=None,
     scheme=None,
+    keys=None,
 ):
     """Prompt for YubiKey insertion, handle reading, verifying, and returning the discovered YubiKey(s).
     scheme is the signing scheme of a key that is registered but not in metadata yet, needed if it is
-    an RSA key."""
+    an RSA key. If keys are given, only YubiKeys that hold one of them are returned."""
     taf_logger.debug(
         f"yubikey_prompt called with role='{role}', key_names={key_names}, registering_new_key={registering_new_key}, creating_new_key={creating_new_key}"
     )
@@ -1185,6 +1202,7 @@ def yubikey_prompt(
                 hide_already_loaded_message,
                 hide_threshold_message,
                 key_id_pins,
+                keys=keys,
             )
 
         if not yubikeys and not retry_on_failure:
