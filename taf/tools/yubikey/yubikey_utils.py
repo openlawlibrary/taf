@@ -181,6 +181,7 @@ class FakePivController:
             private_pem, _ = generate_keypair(scheme_of_key_type[key_type])
         private_key = serialization.load_pem_private_key(private_pem, None)
         self.put_key(slot, private_key)
+        self._slots[slot]["generated"] = True
         return private_key.public_key()
 
     def put_key(self, slot, private_key, pin_policy=None, touch_policy=None):

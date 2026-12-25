@@ -149,6 +149,7 @@ def test_setup_generates_rsa_key_of_given_size(fake_yubikey):
     )
 
     assert serialization.load_pem_public_key(public_pem).key_size == 4096
+    assert fake_yubikey.slots[SLOT.AUTHENTICATION]["generated"]
 
 
 @pytest.mark.parametrize(
