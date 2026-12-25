@@ -1161,7 +1161,7 @@ class GitRepository:
         else:
             self._git(f"add {' '.join(paths_to_commit)}")
         try:
-            self._git("diff --cached --exit-code --shortstat", reraise_error=True)
+            self._git("diff --cached --quiet", reraise_error=True)
         except GitError:
             try:
                 run("git", "-C", str(self.path), "commit", "--quiet", "-m", message)
