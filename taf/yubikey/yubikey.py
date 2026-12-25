@@ -16,9 +16,10 @@ from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from taf.api.utils._conf import find_taf_directory
+from taf.constants import DEFAULT_RSA_KEY_SIZE, YUBIKEY_CERTIFICATE_END_DATE
 from taf.tuf.keys import (
+    RSA_SCHEMES,
     _get_legacy_keyid,
-    generate_keypair,
     get_metadata_key,
     get_public_key_pem,
     get_sslib_key_from_value,
@@ -35,6 +36,7 @@ from ykman.piv import (
     SLOT,
     PivSession,
     get_pivman_protected_data,
+    sign_certificate_builder,
 )
 from yubikit.piv import (
     DEFAULT_MANAGEMENT_KEY,
@@ -55,10 +57,17 @@ from taf.log import taf_logger
 
 from securesystemslib.signer._key import SSlibKey
 
-EXPIRATION_INTERVAL = 36500
-
 # Retired slots (RETIRED1-RETIRED20) are reserved for key history/decryption, not signing.
 SETUP_SLOTS = {SLOT.SIGNATURE, SLOT.AUTHENTICATION, SLOT.KEY_MANAGEMENT, SLOT.CARD_AUTH}
+# PIV key type of each scheme of a YubiKey key that is not an RSA key. The type
+# of an RSA key depends on its size
+PIV_KEY_TYPE_OF_SCHEME = {
+    "ecdsa-sha2-nistp256": KEY_TYPE.ECCP256,
+    "ecdsa-sha2-nistp384": KEY_TYPE.ECCP384,
+    "ed25519": KEY_TYPE.ED25519,
+}
+# schemes of the keys YubiKeys can hold
+YUBIKEY_SCHEMES = sorted(RSA_SCHEMES + list(PIV_KEY_TYPE_OF_SCHEME))
 
 
 def raise_yubikey_err(msg: Optional[str] = None) -> Callable:
@@ -934,12 +943,31 @@ def _certificate_hash_algorithm(private_key) -> Optional[hashes.HashAlgorithm]:
     return hashes.SHA256()
 
 
-def _check_key_support(ctrl, serial, private_key) -> None:
-    """Raise YubikeyError if the YubiKey can't hold a key of private_key's type"""
-    key_type = KEY_TYPE.from_public_key(private_key.public_key())
+def _get_piv_key_type(scheme: Optional[str], key_size: Optional[int]) -> KEY_TYPE:
+    """Return the PIV key type of a new key of the signing scheme. key_size is
+    the size of an RSA key in bits, 3072 if not given"""
+    if not scheme:
+        raise YubikeyError("A signing scheme is needed to generate a key")
+    if is_rsa_scheme(scheme):
+        try:
+            return KEY_TYPE[f"RSA{key_size or DEFAULT_RSA_KEY_SIZE}"]
+        except KeyError:
+            raise YubikeyError(f"YubiKeys can't hold {key_size}-bit RSA keys")
+    if key_size is not None:
+        raise YubikeyError(
+            f"A key size can only be set for RSA keys, not for scheme '{scheme}'"
+        )
+    if scheme not in PIV_KEY_TYPE_OF_SCHEME:
+        raise YubikeyError(f"YubiKeys can't hold keys of scheme '{scheme}'")
+    return PIV_KEY_TYPE_OF_SCHEME[scheme]
+
+
+def _check_key_support(ctrl, serial, key_type, generate) -> None:
+    """Raise YubikeyError if the YubiKey can't hold a key of key_type, or
+    can't generate one if generate is True"""
     try:
         ctrl.check_key_support(
-            key_type, PIN_POLICY.ALWAYS, TOUCH_POLICY.DEFAULT, generate=False
+            key_type, PIN_POLICY.ALWAYS, TOUCH_POLICY.DEFAULT, generate=generate
         )
     except NotSupportedError as e:
         raise YubikeyError(
@@ -948,12 +976,19 @@ def _check_key_support(ctrl, serial, private_key) -> None:
         ) from e
 
 
+def check_key_generation(serial, scheme, key_size) -> None:
+    """Raise YubikeyError if the YubiKey can't generate a key of scheme and
+    key_size. Only its firmware version is checked, so no PIN is needed."""
+    key_type = _get_piv_key_type(scheme, key_size)
+    with _yk_piv_ctrl(serial=serial) as [(ctrl, _)]:
+        _check_key_support(ctrl, serial, key_type, generate=True)
+
+
 @raise_yubikey_err("Cannot setup Yubikey.")
 def setup(
     pin,
     serial,
     cert_cn,
-    cert_exp_days=365,
     private_key_pem=None,
     key_size=None,
     slot=SLOT.SIGNATURE,
@@ -966,9 +1001,9 @@ def setup(
 
     Args:
         - cert_cn(str): x509 common name
-        - cert_exp_days(int): x509 expiration (in days from now)
         - private_key_pem(str): Private key in PEM format. If given, it will be
-                                imported to Yubikey.
+                                imported to Yubikey. Otherwise the YubiKey
+                                generates the key, so it never leaves it.
         - scheme(str): Signing scheme of the generated key, which sets its type.
                        Needed when private_key_pem is not given.
         - key_size(int): Size of a generated RSA key in bits, 3072 if not
@@ -1021,38 +1056,41 @@ def setup(
             raise
 
         if private_key_pem is None:
-            taf_logger.debug(f"Generating {scheme} private key on the fly...")
-            generated_pem, _ = generate_keypair(scheme, key_size)
-            private_key = load_pem_private_key(generated_pem, None, default_backend())
+            key_type = _get_piv_key_type(scheme, key_size)
+            _check_key_support(ctrl, serial, key_type, generate=True)
+            taf_logger.debug(f"Generating {key_type.name} key in {slot.name} slot...")
+            pub_key = ctrl.generate_key(slot, key_type, PIN_POLICY.ALWAYS)
+            private_key = None
         else:
             taf_logger.debug("Loading provided private key PEM...")
             private_key = load_pem_private_key(private_key_pem, None, default_backend())
-
-        _check_key_support(ctrl, serial, private_key)
-
-        taf_logger.debug(f"Placing key in {slot.name} slot with PIN_POLICY.ALWAYS...")
-        ctrl.put_key(slot, private_key, PIN_POLICY.ALWAYS)
-        pub_key = private_key.public_key()
-
-        now = datetime.datetime.now()
-        valid_to = now + datetime.timedelta(days=cert_exp_days)
+            pub_key = private_key.public_key()
+            key_type = KEY_TYPE.from_public_key(pub_key)
+            _check_key_support(ctrl, serial, key_type, generate=False)
+            taf_logger.debug(f"Placing key in {slot.name} slot...")
+            ctrl.put_key(slot, private_key, PIN_POLICY.ALWAYS)
 
         taf_logger.debug("Generating and importing self-signed certificate...")
         name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, cert_cn)])
-        cert = (
+        builder = (
             x509.CertificateBuilder()
             .subject_name(name)
             .issuer_name(name)
             .public_key(pub_key)
             .serial_number(x509.random_serial_number())
-            .not_valid_before(now)
-            .not_valid_after(valid_to)
-            .sign(
+            .not_valid_before(datetime.datetime.now())
+            .not_valid_after(YUBIKEY_CERTIFICATE_END_DATE)
+        )
+        if private_key is None:
+            # the key's PIN policy asks for the PIN right before each use
+            ctrl.verify_pin(pin)
+            cert = sign_certificate_builder(ctrl, slot, key_type, builder)
+        else:
+            cert = builder.sign(
                 private_key,
                 _certificate_hash_algorithm(private_key),
                 default_backend(),
             )
-        )
 
         ctrl.put_certificate(slot, cert)
 
@@ -1074,17 +1112,15 @@ def setup_new_yubikey(
         f"key_size={key_size}, slot={slot}"
     )
     pin = pin_manager.get_pin(serial)
-    print("Generating key, please wait...")
-    private_key_pem, _ = generate_keypair(scheme, key_size)
-    with _yk_piv_ctrl(serial=serial) as [(ctrl, _)]:
-        _check_key_support(ctrl, serial, load_pem_private_key(private_key_pem, None))
+    check_key_generation(serial, scheme, key_size)
     cert_cn = input("Enter key holder's name: ")
+    print("Generating key on the YubiKey, please wait...")
     pub_key_pem = setup(
         pin,
         serial,
         cert_cn,
-        cert_exp_days=EXPIRATION_INTERVAL,
-        private_key_pem=private_key_pem,
+        scheme=scheme,
+        key_size=key_size,
         slot=slot,
     ).decode("utf-8")
     key = get_sslib_key_from_value(pub_key_pem, scheme)

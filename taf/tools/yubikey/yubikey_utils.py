@@ -6,19 +6,23 @@ from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+from taf.constants import DEFAULT_RSA_SIGNATURE_SCHEME
 from taf.signers.keystore import create_signer_from_keystore_file
-from ykman.piv import OBJECT_ID_PIVMAN_PROTECTED_DATA
-from yubikit.core import Version
+from taf.tuf.keys import generate_keypair
+from taf.yubikey.yubikey import PIV_KEY_TYPE_OF_SCHEME
+from ykman.piv import KEY_TYPE, OBJECT_ID_PIVMAN_PROTECTED_DATA
+from yubikit.core import NotSupportedError, Version
 from yubikit.core.smartcard import ApduError, SW
 from yubikit.piv import (
+    ALGORITHM,
     DEFAULT_MANAGEMENT_KEY,
     SLOT,
     InvalidPinError,
-    _do_check_key_support,
 )
 
 VALID_PIN = "123456"
 WRONG_PIN = "111111"
+KEY_TYPES_NEEDING_FIRMWARE_5_7 = (KEY_TYPE.RSA3072, KEY_TYPE.RSA4096, KEY_TYPE.ED25519)
 
 # serial -> FakeYubiKey, supports multiple inserted at once
 INSERTED_YUBIKEYS: dict = {}
@@ -117,14 +121,10 @@ class FakePivController:
     def check_key_support(
         self, key_type, pin_policy, touch_policy, generate, fips_restrictions=False
     ):
-        _do_check_key_support(
-            self.version,
-            key_type,
-            pin_policy,
-            touch_policy,
-            generate,
-            fips_restrictions,
-        )
+        if key_type in KEY_TYPES_NEEDING_FIRMWARE_5_7 and self.version < Version(
+            5, 7, 0
+        ):
+            raise NotSupportedError(f"{key_type.name} requires YubiKey 5.7 or later")
 
     @property
     def driver(self):
@@ -166,6 +166,23 @@ class FakePivController:
 
     def get_pin_attempts(self):
         return self._driver.pin_attempts_remaining
+
+    def generate_key(self, slot, key_type, pin_policy=None, touch_policy=None):
+        self.check_key_support(key_type, pin_policy, touch_policy, True)
+        if key_type.algorithm == ALGORITHM.RSA:
+            private_pem, _ = generate_keypair(
+                DEFAULT_RSA_SIGNATURE_SCHEME, key_type.bit_len
+            )
+        else:
+            scheme_of_key_type = {
+                piv_key_type: scheme
+                for scheme, piv_key_type in PIV_KEY_TYPE_OF_SCHEME.items()
+            }
+            private_pem, _ = generate_keypair(scheme_of_key_type[key_type])
+        private_key = serialization.load_pem_private_key(private_pem, None)
+        self.put_key(slot, private_key)
+        self._slots[slot]["generated"] = True
+        return private_key.public_key()
 
     def put_key(self, slot, private_key, pin_policy=None, touch_policy=None):
         self._slots[slot] = {

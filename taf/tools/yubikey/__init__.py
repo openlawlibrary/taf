@@ -12,8 +12,12 @@ from taf.exceptions import KeystoreError, TAFError, YubikeyError
 from taf.repository_utils import find_valid_repository
 from taf.tools.cli import catch_cli_exception
 from taf.tools.repo import pin_managed
-from taf.tuf.keys import RSA_SCHEMES, YUBIKEY_SCHEMES
-from taf.yubikey.yubikey import list_connected_yubikeys, list_all_devices
+from taf.tuf.keys import RSA_SCHEMES
+from taf.yubikey.yubikey import (
+    YUBIKEY_SCHEMES,
+    list_connected_yubikeys,
+    list_all_devices,
+)
 
 SETUP_SLOT_NAMES = [s.name for s in SETUP_SLOTS]
 
@@ -153,7 +157,7 @@ def list_slots_command():
 
 def setup_signing_key_command():
     @click.command(
-        help="""Generate a new key on the yubikey and copy it to the given PIV slot.
+        help="""Generate a new key in the given PIV slot of the YubiKey. The private key never leaves the YubiKey.
         Export the generated certificate to the specified directory.
         Refuses to touch a slot that already has a key in it - reset the
         YubiKey's PIV application outside of taf first if you need to redo it."""

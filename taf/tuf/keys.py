@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric.types import PublicKeyTypes
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 
+from taf.constants import DEFAULT_RSA_KEY_SIZE
 from taf.exceptions import InvalidPublicKeyError, SchemeNotSpecifiedError, TAFError
 from taf.utils import write_private_file
 
@@ -56,10 +57,6 @@ def is_rsa_scheme(scheme: Optional[str]) -> bool:
 
 # an RSA key does not record which of these it is used with
 RSA_SCHEMES = [s for s in SUPPORTED_SCHEMES if is_rsa_scheme(s)]
-# schemes of the keys YubiKeys can hold
-YUBIKEY_SCHEMES = sorted(
-    RSA_SCHEMES + ["ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ed25519"]
-)
 
 
 def generate_keypair(
@@ -79,10 +76,8 @@ def generate_keypair(
             f"A key size can only be set for RSA keys, not for scheme '{scheme}'"
         )
     key_generators: Dict[str, Callable[[], CryptoSigner]] = {
-        KEY_TYPE_RSA: lambda: (
-            CryptoSigner.generate_rsa(scheme=scheme)
-            if rsa_key_size is None
-            else CryptoSigner.generate_rsa(scheme=scheme, size=rsa_key_size)
+        KEY_TYPE_RSA: lambda: CryptoSigner.generate_rsa(
+            scheme=scheme, size=rsa_key_size or DEFAULT_RSA_KEY_SIZE
         ),
         KEY_TYPE_ECDSA: lambda: CryptoSigner.generate_ecdsa(scheme=scheme),
         KEY_TYPE_ED25519: CryptoSigner.generate_ed25519,

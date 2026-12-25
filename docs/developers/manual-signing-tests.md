@@ -448,7 +448,7 @@ taf yubikey list-slots
 Expected:
 
 - Keys the YubiKey can hold (see the table above) are set up in the given slot.
-- The others fail with "cannot hold this key ... Use a 2048-bit RSA key" after the PIN, before the key holder's name is asked, and nothing is written to the slot.
+- The others fail with "cannot hold this key ... Use a 2048-bit RSA key" before the PIN is asked, and nothing is written to the slot.
 - The occupied slot is refused, on YubiKey 4 too, which has no slot metadata.
 
 Copying a key the YubiKey can't hold fails the same way. On firmware older than 5.7:
