@@ -992,11 +992,8 @@ class GitRepository:
                         refspec = "+refs/remotes/origin/*:refs/remotes/origin/*"
                     self._git("fetch {} {}", str(local_path), refspec)
                 if repo is not None and branches:
-                    local_branch_names = [
-                        branch.split("/")[-1] for branch in repo.branches.local
-                    ]
                     for branch in branches:
-                        if branch in local_branch_names:
+                        if branch in repo.branches.local:
                             self.set_upstream(str(branch))
             else:
                 self.remove_remote("origin")
