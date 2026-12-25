@@ -610,8 +610,11 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                 # load target repositories in order to check if they are clean or synced
                 # after updating the authentication repotiory, we need to load them again
                 # since repositories.json could've changed
+                validated_commit = self._get_users_validated_commit()
+                commits = [validated_commit] if validated_commit else None
                 repositoriesdb.load_repositories(
                     self.state.users_auth_repo,
+                    commits=commits,
                     library_dir=self.library_dir,
                     only_load_targets=True,
                     exclude_filter=self.exclude_filter,
@@ -619,6 +622,7 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                 )
                 target_repositories = repositoriesdb.get_deduplicated_repositories(
                     self.state.users_auth_repo,
+                    commits=commits,
                     exclude_filter=self.exclude_filter,
                     raise_error_if_no_urls=True,
                 )
@@ -632,6 +636,19 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                 # another one's data while it's still using it
                 repositoriesdb.clear_repositories_db(self.state.users_auth_repo.path)
         return UpdateStatus.SUCCESS
+
+    def _get_users_validated_commit(self) -> Optional[Commitish]:
+        """
+        The last validated commit of the user's auth repo, or None if there is none. Its
+        head may have been pulled by hand, so it might not be valid.
+        """
+        auth_repo = self.state.users_auth_repo
+        last_validated = (auth_repo.last_validated_data or {}).get(auth_repo.name)
+        if last_validated is not None:
+            commit = Commitish.from_hash(last_validated)
+            if auth_repo.commit_exists(commit):
+                return commit
+        return None
 
     def _get_last_validated_commit(self, repo_name) -> Commitish:
         if repo_name in self.state.last_validated_data:
@@ -728,8 +745,9 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                     )
 
             branches_per_repos = {}
+            validated_commit = self._get_users_validated_commit()
             for target_name, target_repo in self.state.repos_on_disk.items():
-                target = auth_repo.get_target(target_name)
+                target = auth_repo.get_target(target_name, validated_commit)
                 if target and "branch" in target:
                     branches_per_repos.setdefault(target_name, []).append(
                         target["branch"]

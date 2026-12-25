@@ -1,6 +1,8 @@
 from taf.auth_repo import AuthenticationRepository
 import pytest
+from taf.exceptions import UpdateFailedError
 from taf.updater.types.update import OperationType, UpdateType
+from taf.updater.updater import UpdateConfig, update_repository
 from taf.tests.test_updater.update_utils import (
     clone_repositories,
     load_target_repositories,
@@ -13,6 +15,7 @@ from taf.tests.test_updater.conftest import (
     SetupManager,
     add_unauthenticated_commits_to_all_target_repos,
     add_valid_target_commits,
+    break_target_file_without_signing,
     pull_all_target_repos,
     pull_client_auth_repo,
     pull_specific_target_repo,
@@ -162,6 +165,50 @@ def test_auth_repo_not_in_sync_partial(origin_auth_repo, client_dir):
     )
     verify_partial_auth_update(client_dir, origin_auth_repo)
     verify_client_repos_state(client_dir, origin_auth_repo)
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [{"targets_config": [{"name": "target1"}, {"name": "target2"}]}],
+    indirect=True,
+)
+@pytest.mark.parametrize("broken_file", ["repositories", "target1"])
+def test_update_when_pulled_auth_commit_is_unreadable(
+    origin_auth_repo, client_dir, broken_file
+):
+    """
+    The client pulled an invalid auth commit whose target files can't be read. The update
+    still validates the commits before it, and reports the invalid commit.
+    """
+    clone_repositories(origin_auth_repo, client_dir)
+
+    namespace = origin_auth_repo.name.split("/")[0]
+    target_path = {
+        "repositories": "repositories.json",
+        "target1": f"{namespace}/target1",
+    }[broken_file]
+    setup_manager = SetupManager(origin_auth_repo)
+    setup_manager.add_task(add_valid_target_commits)
+    setup_manager.add_task(
+        break_target_file_without_signing, kwargs={"target_path": target_path}
+    )
+    setup_manager.add_task(pull_client_auth_repo, kwargs={"client_dir": client_dir})
+    setup_manager.execute_tasks()
+
+    invalid_commit = origin_auth_repo.head_commit()
+    config = UpdateConfig(
+        operation=OperationType.UPDATE,
+        remote_url=str(origin_auth_repo.path),
+        update_from_filesystem=True,
+        path=str(client_dir / origin_auth_repo.name),
+        library_dir=str(client_dir),
+        expected_repo_type=UpdateType.EITHER,
+    )
+    with pytest.raises(UpdateFailedError, match=f"failed at revision {invalid_commit}"):
+        update_repository(config)
+    verify_partial_auth_update(client_dir, origin_auth_repo)
+    client_auth_repo = AuthenticationRepository(client_dir, origin_auth_repo.name)
+    verify_client_repos_state(client_dir, client_auth_repo)
 
 
 @pytest.mark.parametrize(
