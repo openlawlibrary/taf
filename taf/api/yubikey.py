@@ -276,13 +276,19 @@ def list_yk_slots(serial: Optional[str] = None) -> None:
             if slot not in SETUP_SLOTS:
                 continue
             if cert is None:
-                print(f"  {slot.name:<15} free")
+                if yk.is_slot_occupied(dev_serial, slot):
+                    print(f"  {slot.name:<15} occupied   no certificate")
+                else:
+                    print(f"  {slot.name:<15} free")
             else:
                 cn = ""
                 attrs = cert.subject.get_attributes_for_oid(x509.OID_COMMON_NAME)
                 if attrs:
                     cn = attrs[0].value
-                key_type = KEY_TYPE.from_public_key(cert.public_key()).name
+                try:
+                    key_type = KEY_TYPE.from_public_key(cert.public_key()).name
+                except ValueError:
+                    key_type = "unknown"
                 print(f"  {slot.name:<15} occupied   {key_type:<8} {cn}")
 
 
