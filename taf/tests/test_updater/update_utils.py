@@ -359,9 +359,12 @@ def update_invalid_repos_and_check_if_repos_exist(
     strict=False,
     no_upstream=False,
     sync_all=False,
+    commits=None,
 ):
 
-    client_repos = load_target_repositories(origin_auth_repo, clients_dir)
+    client_repos = load_target_repositories(
+        origin_auth_repo, clients_dir, commits=commits
+    )
     clients_auth_repo_path = clients_dir / origin_auth_repo.name
     clients_auth_repo = GitRepository(path=clients_auth_repo_path)
     client_repos[clients_auth_repo.name] = clients_auth_repo
