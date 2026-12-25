@@ -33,14 +33,19 @@ def _prepare_setup(
     piv_slot: SLOT,
     serial: Optional[str] = None,
     insert_prompt: Optional[str] = None,
+    scheme: Optional[str] = None,
+    key_size: Optional[int] = None,
 ) -> Tuple[str, str]:
     """Resolve which YubiKey to use, confirm the target slot is free, and get
-    its PIN."""
+    its PIN. If scheme is given, first check that the YubiKey can generate a
+    key of scheme and key_size."""
     if serial is None:
         serial = _resolve_single_serial(insert_prompt)
 
     # an unauthenticated PIV read, so check it before ever asking for a PIN
     _ensure_slot_free(serial, piv_slot)
+    if scheme is not None:
+        yk.check_key_generation(serial, scheme, key_size)
 
     # needed to unlock the card's stored, PIN-protected management key -
     # reuse the same resolve-from-env-then-validate flow used everywhere
@@ -334,6 +339,8 @@ def setup_signing_yubikey(
         piv_slot,
         serial=serial,
         insert_prompt="Insert the YubiKey you want to set up and press ENTER",
+        scheme=scheme,
+        key_size=key_size,
     )
 
     key = yk.setup_new_yubikey(

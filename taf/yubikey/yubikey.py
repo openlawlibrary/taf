@@ -976,6 +976,14 @@ def _check_key_support(ctrl, serial, key_type, generate) -> None:
         ) from e
 
 
+def check_key_generation(serial, scheme, key_size) -> None:
+    """Raise YubikeyError if the YubiKey can't generate a key of scheme and
+    key_size. Only its firmware version is checked, so no PIN is needed."""
+    key_type = _get_piv_key_type(scheme, key_size)
+    with _yk_piv_ctrl(serial=serial) as [(ctrl, _)]:
+        _check_key_support(ctrl, serial, key_type, generate=True)
+
+
 @raise_yubikey_err("Cannot setup Yubikey.")
 def setup(
     pin,
@@ -1104,9 +1112,7 @@ def setup_new_yubikey(
         f"key_size={key_size}, slot={slot}"
     )
     pin = pin_manager.get_pin(serial)
-    key_type = _get_piv_key_type(scheme, key_size)
-    with _yk_piv_ctrl(serial=serial) as [(ctrl, _)]:
-        _check_key_support(ctrl, serial, key_type, generate=True)
+    check_key_generation(serial, scheme, key_size)
     cert_cn = input("Enter key holder's name: ")
     print("Generating key on the YubiKey, please wait...")
     pub_key_pem = setup(
