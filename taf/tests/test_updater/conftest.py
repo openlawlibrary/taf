@@ -969,6 +969,13 @@ def pad_file_without_signing(
     auth_repo.commit(f"Pad {file_path} without signing")
 
 
+def break_target_file_without_signing(
+    auth_repo: AuthenticationRepository, target_path: str
+):
+    (auth_repo.path / "targets" / target_path).write_text("not json")
+    auth_repo.commit(f"Break {target_path} without signing")
+
+
 def update_role_metadata_without_signing(
     auth_repo: AuthenticationRepository, pin_manager, role: str
 ):
