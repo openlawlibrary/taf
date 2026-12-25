@@ -2259,8 +2259,7 @@ class GitRepository:
 
     def _validate_repo_name(self, name: str) -> str:
         """Ensure the repo name is not malicious"""
-        match = _repo_name_re.match(name)
-        if not match:
+        if not is_repo_name_valid(name):
             taf_logger.error(f"Repository name {name} is not valid")
             raise InvalidRepositoryError(
                 "Repository name must be in format namespace/repository "
@@ -2441,6 +2440,11 @@ def repository_exists(url):
     except requests.RequestException as e:
         print(f"Error checking repository URL: {e}")
         return False
+
+
+def is_repo_name_valid(name: str) -> bool:
+    """Whether `name` is a repository name of the form namespace/repository."""
+    return _repo_name_re.match(name) is not None
 
 
 def validate_branch_name(branch: str) -> str:
