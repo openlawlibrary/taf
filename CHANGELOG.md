@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Changed
 
+
+- Commit faster in repositories with many changed files ([863])
 - New YubiKey keys are generated on the YubiKey, so their private keys never leave it ([862])
 - Certificates of YubiKey keys don't expire ([862])
 - Refuse duplicate keys, NaN and infinite numbers in signed JSON files ([857])
@@ -57,6 +59,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Use the re-entered PIN after a PIN mismatch ([839])
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
+[863]: https://github.com/openlawlibrary/taf/pull/863
 [862]: https://github.com/openlawlibrary/taf/pull/862
 [860]: https://github.com/openlawlibrary/taf/pull/860
 [858]: https://github.com/openlawlibrary/taf/pull/858
