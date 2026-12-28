@@ -11,12 +11,15 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Changed
 
+- Read ranges of auth commits through the targets reader ([869])
+
 ### Removed
 
 ### Fixed
 
 - Update and reset use the target repo's default branch when a target file has no branch ([868])
 
+[869]: https://github.com/openlawlibrary/taf/pull/869
 [868]: https://github.com/openlawlibrary/taf/pull/868
 
 
