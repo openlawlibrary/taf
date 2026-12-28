@@ -2,6 +2,7 @@
 This module contains utility functions that cause circular import errors in utils.py.
 """
 
+import os
 from pathlib import Path
 from taf.exceptions import GitError, InvalidRepositoryError
 from taf.auth_repo import AuthenticationRepository
@@ -26,7 +27,15 @@ def find_valid_repository(path: Path) -> Path:
         except GitError:
             return False
 
-    path = Path(path).resolve()
+    try:
+        path = Path(path).resolve()
+    except FileNotFoundError:
+        # a relative path can't be resolved if the current directory was deleted
+        current_dir = os.environ.get("PWD")
+        if current_dir:
+            full_path = os.path.normpath(os.path.join(current_dir, path))
+            raise InvalidRepositoryError(f"Directory {full_path} does not exist")
+        raise InvalidRepositoryError(f"Directory {path} does not exist")
     if not path.is_dir():
         raise InvalidRepositoryError(f"Directory {path} does not exist")
     # First, try to load the repository from the given path

@@ -14,7 +14,7 @@ from taf.tuf.repository import MAIN_ROLES
 import taf.yubikey.yubikey as yk
 from taf.yubikey.yubikey import SETUP_SLOTS
 from taf.yubikey.yubikey_manager import PinManager
-from yubikit.piv import SLOT
+from yubikit.piv import KEY_TYPE, SLOT
 
 
 def _ensure_slot_free(serial: str, piv_slot: SLOT) -> None:
@@ -33,14 +33,19 @@ def _prepare_setup(
     piv_slot: SLOT,
     serial: Optional[str] = None,
     insert_prompt: Optional[str] = None,
+    scheme: Optional[str] = None,
+    key_size: Optional[int] = None,
 ) -> Tuple[str, str]:
     """Resolve which YubiKey to use, confirm the target slot is free, and get
-    its PIN."""
+    its PIN. If scheme is given, first check that the YubiKey can generate a
+    key of scheme and key_size."""
     if serial is None:
         serial = _resolve_single_serial(insert_prompt)
 
     # an unauthenticated PIV read, so check it before ever asking for a PIN
     _ensure_slot_free(serial, piv_slot)
+    if scheme is not None:
+        yk.check_key_generation(serial, scheme, key_size)
 
     # needed to unlock the card's stored, PIN-protected management key -
     # reuse the same resolve-from-env-then-validate flow used everywhere
@@ -251,8 +256,8 @@ def get_yk_roles(path: str, serial: Optional[str] = None) -> Dict:
 def list_yk_slots(serial: Optional[str] = None) -> None:
     """
     Print the free/occupied status of every PIV slot taf can set a key up
-    in on the inserted YubiKey(s), including the holder name and expiry of
-    any certificate found. Retired slots are excluded, since taf doesn't
+    in on the inserted YubiKey(s), including the key type and the holder
+    name of any certificate found. Retired slots are excluded, since taf doesn't
     offer them as a setup target (see SETUP_SLOTS).
 
     Arguments:
@@ -276,14 +281,20 @@ def list_yk_slots(serial: Optional[str] = None) -> None:
             if slot not in SETUP_SLOTS:
                 continue
             if cert is None:
-                print(f"  {slot.name:<15} free")
+                if yk.is_slot_occupied(dev_serial, slot):
+                    print(f"  {slot.name:<15} occupied   no certificate")
+                else:
+                    print(f"  {slot.name:<15} free")
             else:
                 cn = ""
                 attrs = cert.subject.get_attributes_for_oid(x509.OID_COMMON_NAME)
                 if attrs:
                     cn = attrs[0].value
-                expires = cert.not_valid_after_utc.strftime("%Y-%m-%d")
-                print(f"  {slot.name:<15} occupied   {cn}   expires {expires}")
+                try:
+                    key_type = KEY_TYPE.from_public_key(cert.public_key()).name
+                except ValueError:
+                    key_type = "unknown"
+                print(f"  {slot.name:<15} occupied   {key_type:<8} {cn}")
 
 
 @log_on_start(DEBUG, "Setting up a new signing YubiKey", logger=taf_logger)
@@ -304,7 +315,7 @@ def setup_signing_yubikey(
     serial: Optional[str] = None,
 ) -> None:
     """
-    Generate a new key and copy it to the given PIV slot of the inserted YubiKey.
+    Generate a new key in the given PIV slot of the inserted YubiKey.
     Optionally export and save the certificate to a file.
 
     Arguments:
@@ -328,6 +339,8 @@ def setup_signing_yubikey(
         piv_slot,
         serial=serial,
         insert_prompt="Insert the YubiKey you want to set up and press ENTER",
+        scheme=scheme,
+        key_size=key_size,
     )
 
     key = yk.setup_new_yubikey(
@@ -378,7 +391,7 @@ def setup_test_yubikey(
     serial, pin = _prepare_setup(pin_manager, piv_slot, serial=serial)
 
     print(f"Importing private key from {key_path} to Yubikey...")
-    pub_key = yk.setup(
+    yk.setup(
         pin,
         serial,
         "Test Yubikey",
@@ -387,4 +400,3 @@ def setup_test_yubikey(
         slot=piv_slot,
     )
     print("\nPrivate key successfully imported.\n")
-    print("\nPublic key (PEM): \n{}".format(pub_key.decode("utf-8")))

@@ -163,6 +163,7 @@ class YubiKeyStorage(KeyStorage):
             retry_on_failure=self.insert,
             hide_threshold_message=threshold_reached,
             key_id_pins=self.key_id_pins,
+            keys=keys,
         )
         return signers
 
@@ -314,9 +315,11 @@ def _load_yubikeys(
     retry_on_failure: bool,
     hide_threshold_message: bool,
     key_id_pins: Optional[Dict] = None,
+    keys: Optional[List[SSlibKey]] = None,
 ):
     """
     Loads YubiKeys for a specified role using given key names and manages the interaction process.
+    If keys are given, only YubiKeys that hold one of them are loaded.
 
     Returns:
         A tuple containing two elements:
@@ -337,6 +340,7 @@ def _load_yubikeys(
         hide_already_loaded_message=True,
         hide_threshold_message=hide_threshold_message,
         key_id_pins=key_id_pins,
+        keys=keys,
     )
     taf_logger.debug(
         f"yubikey_prompt returned: {yubikeys if yubikeys else 'No YubiKeys loaded'}"

@@ -7,7 +7,7 @@ from taf.yubikey.yubikey_manager import PinManager
 from tuf.api.metadata import Snapshot, Timestamp
 
 from taf.api.utils._git import check_if_clean_and_synced
-from taf.api.api_workflow import manage_repo_and_signers
+from taf.api.api_workflow import load_auth_repo_with_key_names, manage_repo_and_signers
 from taf.exceptions import TAFError
 from taf.messages import git_commit_message
 from taf.tuf.repository import MetadataRepository as TUFRepository
@@ -193,9 +193,7 @@ def update_metadata_expiration_date(
         None
     """
 
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
     if start_date is None:
         start_date = datetime.now()
 
@@ -273,9 +271,7 @@ def update_snapshot_and_timestamp(
         None
     """
 
-    auth_repo = AuthenticationRepository(path=path, pin_manager=pin_manager)
-    keys_name_mappings = read_keys_name_mapping(keys_description, auth_repo)
-    auth_repo.add_key_names(keys_name_mappings)
+    auth_repo = load_auth_repo_with_key_names(path, pin_manager, keys_description)
 
     with manage_repo_and_signers(
         auth_repo,

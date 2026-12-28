@@ -10,18 +10,26 @@ and this project adheres to [Semantic Versioning][semver].
 ### Added
 
 - Draft of the taf 1.0 specification ([840])
+- The updater refuses repositories that declare a taf spec version ([844])
 - ECDSA, Ed25519 and ML-DSA keys, not only RSA (ML-DSA needs taf 0.43.0 or newer to validate). YubiKeys can hold ECDSA (P-256, P-384) and Ed25519 keys ([839])
 - `--slot` for `taf yubikey export-pub-key` and `taf yubikey export-certificate` ([839])
 - `--serial` for `taf yubikey setup-signing-key` and `taf yubikey setup-test-key` ([839])
 
 ### Changed
 
+
+- Commit faster in repositories with many changed files ([863])
+- New YubiKey keys are generated on the YubiKey, so their private keys never leave it ([862])
+- Certificates of YubiKey keys don't expire ([862])
+- Refuse duplicate keys, NaN and infinite numbers in signed JSON files ([857])
 - Upgrade to python-tuf 7, securesystemslib 1.6, yubikey-manager 5.9 and cryptography 50 ([838], [839])
 - Generating a key and adding an RSA key need a signing scheme (`--scheme`) ([839])
 - New RSA keys are 3072 bits by default, also on YubiKeys (`--key-size`) ([839])
 - `taf keystore generate` asks before overwriting key files ([839])
 - Keystore paths can't contain '#' or '?' ([839])
 - Improve the signing user experience, e.g. ask for another keystore when keys can't be loaded ([839])
+- `taf roles rotate-key` makes one commit, `--commit-msg` replaces `--add-commit-msg` and `--revoke-commit-msg`, `--new-key-path` or `--new-key-serial` and `--new-key-slot` replace `--pub-key-path` ([858])
+- Ask whether to load more keys only when that needs a YubiKey to be inserted ([858])
 
 ### Removed
 
@@ -30,6 +38,19 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- Set the upstream of branches with a slash in their name after a clone ([865])
+- Before validation, read the user's auth repo only at its last validated commit ([864])
+- List unauthenticated target commits as commit strings in the update output, so lifecycle scripts can run again ([860])
+- `taf roles rotate-key` adds the new key and signs with it before revoking the old key, rotates the key in every role it signs, and works with `--no-commit` and with a remote ([858])
+- Keep a rotated key's position, so that keys without a name keep their names ([858])
+- `taf roles rotate-key` doesn't shorten an expiration date that is later than the default ([858])
+- Undo metadata changes when a command is stopped with Ctrl+C ([858])
+- Report an inserted YubiKey as skipped once per command, not for every role it does not sign ([858])
+- Load a YubiKey's other keys of a role after one of its keys was loaded for that role ([858])
+- Check attrs classes with mypy and list `attrs` as a dependency ([856])
+- Target branches added by an update are no longer reported as out of sync with the remote ([855])
+- Match exact ref in `get_last_remote_commit` ([855])
+- Match exact ref in `branch_exists` remote lookup ([851])
 - Merge auth commits when updating with `no_targets` ([842])
 - Make generated private keys readable only by their owner ([839])
 - Show errors of `taf keystore generate` ([839])
@@ -41,10 +62,54 @@ and this project adheres to [Semantic Versioning][semver].
 - Use the re-entered PIN after a PIN mismatch ([839])
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
+[865]: https://github.com/openlawlibrary/taf/pull/865
+[864]: https://github.com/openlawlibrary/taf/pull/864
+[863]: https://github.com/openlawlibrary/taf/pull/863
+[862]: https://github.com/openlawlibrary/taf/pull/862
+[860]: https://github.com/openlawlibrary/taf/pull/860
+[858]: https://github.com/openlawlibrary/taf/pull/858
+[857]: https://github.com/openlawlibrary/taf/pull/857
+[856]: https://github.com/openlawlibrary/taf/pull/856
+[855]: https://github.com/openlawlibrary/taf/pull/855
+[851]: https://github.com/openlawlibrary/taf/pull/851
+[844]: https://github.com/openlawlibrary/taf/pull/844
 [842]: https://github.com/openlawlibrary/taf/pull/842
 [840]: https://github.com/openlawlibrary/taf/pull/840
 [839]: https://github.com/openlawlibrary/taf/pull/839
 [838]: https://github.com/openlawlibrary/taf/pull/838
+
+
+## [0.42.5]
+
+### Added
+
+### Changed
+
+### Removed
+
+### Fixed
+
+- List unauthenticated target commits as commit strings in the update output, so lifecycle scripts can run again ([860])
+- Target branches added by an update are no longer reported as out of sync with the remote ([855])
+- Match exact ref in `get_last_remote_commit` ([855])
+
+[860]: https://github.com/openlawlibrary/taf/pull/860
+[855]: https://github.com/openlawlibrary/taf/pull/855
+
+
+## [0.42.4]
+
+### Added
+
+### Changed
+
+### Removed
+
+### Fixed
+
+- Match exact ref in `branch_exists` remote lookup ([851])
+
+[851]: https://github.com/openlawlibrary/taf/pull/851
 
 
 ## [0.42.3]
@@ -2132,7 +2197,9 @@ and this project adheres to [Semantic Versioning][semver].
 
 [keepachangelog]: https://keepachangelog.com/en/1.0.0/
 [semver]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.3...HEAD
+[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.5...HEAD
+[0.42.5]: https://github.com/openlawlibrary/taf/compare/v0.42.4...v0.42.5
+[0.42.4]: https://github.com/openlawlibrary/taf/compare/v0.42.3...v0.42.4
 [0.42.3]: https://github.com/openlawlibrary/taf/compare/v0.42.2...v0.42.3
 [0.42.2]: https://github.com/openlawlibrary/taf/compare/v0.42.1...v0.42.2
 [0.42.1]: https://github.com/openlawlibrary/taf/compare/v0.42.0...v0.42.1

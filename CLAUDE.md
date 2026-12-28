@@ -27,6 +27,7 @@
 - Use the committed test data instead of creating it in the test: keystores in
   `taf/tests/data/keystores/`, keys descriptions in
   `taf/tests/data/repository_description_inputs/`.
+- Create test data where the tests already store similar data, not in `tmp_path`.
 - If setup is needed by more than one test, put it in a fixture or helper in the
   nearest `conftest.py` that covers those tests. Don't copy low-level setup
   (creating repositories, writing or signing metadata) into each test.
@@ -71,6 +72,11 @@
   explain.
 - taf is public: don't reference private repositories, closed-source paths, or
   how a downstream product uses taf internally. Describe the behaviour instead.
+- Write specs, docs, PR bodies and review replies for a reader who doesn't know
+  the design yet. Start with the problem a change solves. Put one idea in each
+  sentence, and connect sentences with words such as "because" or "so" instead
+  of colons and semicolons. Define a term before using it, and avoid phrases
+  that AI overuses, such as "lands" or "lives in".
 
 ## Changelog, commits and PRs
 

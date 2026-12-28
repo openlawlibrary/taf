@@ -115,6 +115,10 @@ class EmptyDelegations(Delegations):
         return res_dict
 
 
+def _have_same_root_keys(root: Root, other_root: Root) -> bool:
+    return set(root.roles[Root.type].keyids) == set(other_root.roles[Root.type].keyids)
+
+
 def get_role_metadata_path(role: str) -> str:
     """
     Arguments:
@@ -572,7 +576,10 @@ class MetadataRepository(Repository):
             md.signed.version += 1
 
         md.signatures.clear()
-        for signer in self.signer_cache[role].values():
+        signers = list(self.signer_cache[role].values())
+        if role == Root.type:
+            signers = self._get_root_signers(md, signers)
+        for signer in signers:
             md.sign(signer, append=True)
 
         fname = f"{role}.json"
@@ -601,6 +608,37 @@ class MetadataRepository(Repository):
                 self.metadata_path / f"{md.signed.version}.{fname}",
                 serializer=self.serializer,
             )
+
+    def _get_root_signers(self, md: Metadata, signers: List) -> List:
+        """A new root version has to be signed by a threshold of the previous
+        version's root keys, as well as by a threshold of its own. Return the
+        signers of the new version's root keys, and of only as many of the
+        previous version's other keys as its threshold needs"""
+        if md.signed.version == 1:
+            return signers
+        try:
+            previous_root = self.open(f"{md.signed.version - 1}.{Root.type}").signed
+        except TAFError:
+            return signers
+        if _have_same_root_keys(previous_root, md.signed):
+            return signers
+        previous_keyids = set(previous_root.roles[Root.type].keyids)
+        previous_threshold = previous_root.roles[Root.type].threshold
+        keyids = set(md.signed.roles[Root.type].keyids)
+        root_signers = [s for s in signers if s.public_key.keyid in keyids]
+        signed_by_previous = sum(
+            s.public_key.keyid in previous_keyids for s in root_signers
+        )
+        for signer in signers:
+            if signed_by_previous >= previous_threshold:
+                break
+            if (
+                signer.public_key.keyid not in keyids
+                and signer.public_key.keyid in previous_keyids
+            ):
+                root_signers.append(signer)
+                signed_by_previous += 1
+        return root_signers
 
     def create(
         self,
@@ -1672,6 +1710,24 @@ class MetadataRepository(Repository):
                 targets.targets.pop(path, None)
         return targets
 
+    def move_metadata_key(self, key_id: str, positions: Dict[str, int]) -> None:
+        """Move a key to the given position among the keys of each role. Keys
+        without a name in the metadata are named after their position"""
+        roles_by_parents = defaultdict(list)
+        for role in positions:
+            parent = self.find_role_containing_key_of_role(role)
+            roles_by_parents[parent].append(role)
+
+        for parent, roles_of_parent in roles_by_parents.items():
+            with self.edit(parent) as parent_obj:
+                for role in roles_of_parent:
+                    if parent == Root.type:
+                        keyids = parent_obj.roles[role].keyids
+                    else:
+                        keyids = parent_obj.delegations.roles[role].keyids
+                    keyids.remove(key_id)
+                    keyids.insert(positions[role], key_id)
+
     def revoke_metadata_key(self, key_id: str, roles: Optional[List[str]] = None):
         """Remove metadata key of the provided role without updating timestamp and snapshot.
 
@@ -1735,6 +1791,12 @@ class MetadataRepository(Repository):
                     for role in roles_of_parent:
                         parent_role.revoke_key(keyid=key_id, role=role)
                         removed_from_roles.append(role)
+
+        # a revoked key no longer signs the role, except root, whose next
+        # version may need it to meet the previous version's threshold
+        for role in removed_from_roles:
+            if role != Root.type:
+                self.signer_cache.get(role, {}).pop(key_id, None)
 
         return removed_from_roles, not_added_roles, less_than_threshold_roles
 
@@ -1845,6 +1907,7 @@ class MetadataRepository(Repository):
         role_name: str,
         start_date: Optional[datetime] = None,
         interval: Optional[int] = None,
+        keep_later_date: bool = False,
     ) -> None:
         """Set expiration date of the provided role.
 
@@ -1862,6 +1925,8 @@ class MetadataRepository(Repository):
                             snapshot - 7 days
                             timestamp - 1 day
                             all other roles (delegations) - same as targets
+        - keep_later_date(bool): If True, the role keeps its current expiration date
+                        if that is later than the new one.
 
         Returns:
         None
@@ -1880,7 +1945,8 @@ class MetadataRepository(Repository):
                 except KeyError:
                     interval = self.expiration_intervals["targets"]
             expiration_date = start_date + timedelta(days=interval)
-            role.expires = expiration_date
+            if not keep_later_date or expiration_date > role.expires:
+                role.expires = expiration_date
 
     def sort_roles_targets_for_filenames(self):
         """

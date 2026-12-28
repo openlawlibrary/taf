@@ -238,9 +238,8 @@ Changing targets' keys changes root, so both YubiKeys are needed.
 taf yubikey setup-signing-key --scheme ecdsa-sha2-nistp384 --slot KEY_MANAGEMENT    # YK-B
 taf yubikey export-pub-key --slot KEY_MANAGEMENT --output yk-b-km.pub              # YK-B
 taf roles add-signing-key --path test-ns/auth --keystore keystore --role targets --pub-key-path yk-b-km.pub
-taf yubikey export-pub-key --slot KEY_MANAGEMENT --output maintainer.pub           # YK-A
-taf roles rotate-key <keyid of yk-b-km.pub> --path test-ns/auth --keystore keystore --role targets --pub-key-path maintainer.pub
-taf roles rotate-key <keyid of yk-b-km.pub> --path test-ns/auth --keystore keystore --role targets --pub-key-path maintainer.pub --scheme rsassa-pss-sha256
+taf roles rotate-key <keyid of yk-b-km.pub> --path test-ns/auth --keystore keystore --role targets --new-key-serial <YK-A serial> --new-key-slot KEY_MANAGEMENT
+taf roles rotate-key <keyid of yk-b-km.pub> --path test-ns/auth --keystore keystore --role targets --new-key-serial <YK-A serial> --new-key-slot KEY_MANAGEMENT --scheme rsassa-pss-sha256
 taf roles list-keys targets --path test-ns/auth
 ```
 
@@ -248,7 +247,7 @@ Expected:
 
 - `add-signing-key` adds the P-384 key without `--scheme`, and root is signed by both YubiKeys.
 - The first `rotate-key` stops with "An RSA key can be used with several signing schemes ... pass --scheme".
-- The second one revokes the P-384 key and adds the maintainer key to targets, in two commits.
+- The second one adds the maintainer key to targets, signs targets with it and revokes the P-384 key, in one commit.
 
 ### A11. YubiKeys with all signing slots used
 
@@ -449,7 +448,7 @@ taf yubikey list-slots
 Expected:
 
 - Keys the YubiKey can hold (see the table above) are set up in the given slot.
-- The others fail with "cannot hold this key ... Use a 2048-bit RSA key" after the PIN, before the key holder's name is asked, and nothing is written to the slot.
+- The others fail with "cannot hold this key ... Use a 2048-bit RSA key" before the PIN is asked, and nothing is written to the slot.
 - The occupied slot is refused, on YubiKey 4 too, which has no slot metadata.
 
 Copying a key the YubiKey can't hold fails the same way. On firmware older than 5.7:

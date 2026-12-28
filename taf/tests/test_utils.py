@@ -13,6 +13,7 @@ from taf.utils import (
     format_command_args,
     normalize_line_endings,
     on_rm_error,
+    parse_strict_json,
     run,
     safely_save_json_to_disk,
     safely_move_file,
@@ -66,6 +67,21 @@ def test_normalize_line_ending_no_new_line():
     expected_content = test_content
     replaced_content = normalize_line_endings(test_content)
     assert replaced_content == expected_content
+
+
+def test_parse_strict_json_where_duplicate_key_expect_error():
+    with pytest.raises(json.JSONDecodeError, match="duplicate key"):
+        parse_strict_json('{"commit": "a", "commit": "b"}')
+
+
+def test_parse_strict_json_where_nan_expect_error():
+    with pytest.raises(json.JSONDecodeError, match="NaN"):
+        parse_strict_json('{"n": NaN}')
+
+
+def test_parse_strict_json_where_number_too_large_expect_error():
+    with pytest.raises(json.JSONDecodeError, match="1e999"):
+        parse_strict_json('{"n": 1e999}')
 
 
 def test_safely_save_json_to_disk_new_file(output_path):

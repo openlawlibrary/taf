@@ -18,6 +18,7 @@ from taf.tuf.repository import (
 from taf.constants import INFO_JSON_PATH, KEYS_MAPPING_PATH
 from taf.exceptions import TAFError
 from taf.yubikey.yubikey_manager import PinManager
+from taf.utils import parse_strict_json
 
 
 class AuthenticationRepository(GitRepository):
@@ -191,6 +192,20 @@ class AuthenticationRepository(GitRepository):
                     last_validated_data = {self.name: data}
 
         return last_validated_data
+
+    def get_own_last_validated_commit(self) -> Optional[Commitish]:
+        """
+        This repository's own last validated commit, or None if there is none or it isn't on
+        the default branch. Newer commits may have been pulled by hand and not be valid.
+        """
+        commit = Commitish.from_hash((self.last_validated_data or {}).get(self.name))
+        if (
+            commit is None
+            or not self.commit_exists(commit)
+            or self.default_branch not in self.branches_containing_commit(commit)
+        ):
+            return None
+        return commit
 
     @property
     def log_prefix(self) -> str:
@@ -619,5 +634,5 @@ class AuthenticationRepository(GitRepository):
         repositories_path = self.targets_path / "repositories.json"
         if repositories_path.exists():
             repositories = repositories_path.read_text()
-            repositories = json.loads(repositories)["repositories"]
+            repositories = parse_strict_json(repositories)["repositories"]
             return [str(Path(target_path).as_posix()) for target_path in repositories]

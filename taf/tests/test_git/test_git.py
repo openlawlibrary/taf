@@ -244,6 +244,19 @@ def test_branch_exists(repository: GitRepository):
     assert repository.branch_exists(branch1)
 
 
+def test_branch_exists_remote_does_not_match_ref_suffix(
+    origin_repo: GitRepository, clone_repository: GitRepository
+):
+    # git matches a bare ls-remote pattern against the end of each ref,
+    # so refs/heads/merged/branch1 must not be reported as branch1
+    clone_repository.clone_from_disk(origin_repo.path, keep_remote=True)
+    branch_name = "merged/branch1"
+    clone_repository.create_branch(branch_name)
+    clone_repository.push(branch=branch_name, set_upstream=True)
+    assert clone_repository.branch_exists(branch_name)
+    assert not clone_repository.branch_exists("branch1")
+
+
 def test_branch_off_commit(repository: GitRepository):
     commit1 = repository.commit_empty("commit 1")
     commit2 = repository.commit_empty("commit 2")
@@ -473,6 +486,23 @@ def test_set_tracking_branch_creates_missing_branch_and_fails_without_remote_bra
     assert cloned_repository.get_tracking_branch("brand-new") is None
 
 
+def test_clone_from_disk_sets_upstream_of_branch_with_slash(
+    origin_repo: GitRepository, clone_repository: GitRepository
+):
+    branch = "publication/2026-01-01"
+    origin_repo.create_branch(branch)
+    origin_repo.pygit_repo.set_head(f"refs/heads/{branch}")
+
+    clone_repository.clone_from_disk(
+        origin_repo.path,
+        str(origin_repo.path),
+        fetch_remote=False,
+        branches=[branch],
+    )
+
+    assert clone_repository.get_tracking_branch(branch) == f"origin/{branch}"
+
+
 def test_set_upstream(cloned_repository: GitRepository):
     push_new_branch(cloned_repository, "feature")
     assert cloned_repository.get_tracking_branch("feature") is None
@@ -510,6 +540,24 @@ def test_synced_with_remote_for_specific_branch(cloned_repository: GitRepository
     cloned_repository.checkout_branch("feature")
     cloned_repository.commit_empty("unpushed commit on feature")
     assert not cloned_repository.synced_with_remote(branch="feature")
+
+
+def test_synced_with_remote_when_origin_ref_of_branch_is_missing(
+    cloned_repository: GitRepository,
+):
+    push_new_branch(cloned_repository, "feature", with_commit=True)
+    cloned_repository.delete_remote_tracking_branch("origin/feature")
+
+    assert cloned_repository.synced_with_remote("feature", add_tracking_branch=True)
+
+
+def test_synced_with_remote_when_branch_is_only_on_remote(
+    cloned_repository: GitRepository,
+):
+    push_new_branch(cloned_repository, "feature", with_commit=True)
+    cloned_repository.delete_local_branch("feature")
+
+    assert not cloned_repository.synced_with_remote("feature", add_tracking_branch=True)
 
 
 def test_synced_with_remote_raises_when_there_is_no_remote(
@@ -566,6 +614,17 @@ def test_get_last_remote_commit(
         clone_repository.get_remote_url()
     )
     assert last_remote_on_origin == top_commit
+
+
+def test_get_last_remote_commit_when_another_branch_name_ends_with_branch(
+    cloned_repository: GitRepository,
+):
+    branch = cloned_repository.get_current_branch()
+    push_new_branch(cloned_repository, f"archive/{branch}", with_commit=True)
+
+    assert cloned_repository.get_last_remote_commit(
+        branch=branch
+    ) == cloned_repository.top_commit_of_branch(branch)
 
 
 def test_reset_to_commit_when_reset_remote_tracking(
@@ -991,6 +1050,14 @@ def test_safely_get_json(repository: GitRepository):
     file2 = repository.safely_get_json(commit2, test_file)
     assert file2
     assert "test2" in file2
+
+
+def test_get_json_where_duplicate_key_expect_error(repository: GitRepository):
+    (repository.path / "test.json").write_text('{"commit": "a", "commit": "b"}')
+    commit = repository.commit("test")
+    with pytest.raises(json.JSONDecodeError):
+        repository.get_json(commit, "test.json")
+    assert repository.safely_get_json(commit, "test.json") is None
 
 
 def test_top_commit_of_branch(repository: GitRepository):
