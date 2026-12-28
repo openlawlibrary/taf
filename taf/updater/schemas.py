@@ -179,7 +179,20 @@ repo_update_schema = {
                                                 "unauthenticated": {
                                                     "description": "New unauthenticated commits - additional commits newer than the last authenticated commit in case of repositories where unauthenticated commits are allowed",
                                                     "type": "array",
-                                                    "items": {"type": "string"},
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "hash": {"type": "string"},
+                                                            "tag": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null",
+                                                                ]
+                                                            },
+                                                        },
+                                                        "required": ["hash", "tag"],
+                                                        "additionalProperties": False,
+                                                    },
                                                     "uniqueItems": True,
                                                 },
                                             },

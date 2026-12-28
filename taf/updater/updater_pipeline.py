@@ -7,7 +7,7 @@ import re
 import shutil
 from typing import Any, Dict, List, Optional
 
-from attr import attrs, define, field
+from attr import asdict, attrs, define, field
 
 from taf.api.repository import reset_repository
 from taf.updater import live_display
@@ -2497,7 +2497,7 @@ but commit not on branch {current_branch}"
                             ).get(branch, [])
                         )
                         branch_data[branch]["unauthenticated"] = [
-                            commit.value for commit in unauthenticated_commits
+                            asdict(commit) for commit in unauthenticated_commits
                         ]
                         if old_head is not None:
                             branch_data[branch]["before_pull"] = old_head

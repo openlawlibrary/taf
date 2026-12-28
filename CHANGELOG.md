@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Changed
 
+- List unauthenticated target commits in the update output as objects with `hash` and `tag`, not as strings
+
 ### Removed
 
 ### Fixed
