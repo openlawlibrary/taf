@@ -486,6 +486,23 @@ def test_set_tracking_branch_creates_missing_branch_and_fails_without_remote_bra
     assert cloned_repository.get_tracking_branch("brand-new") is None
 
 
+def test_clone_from_disk_sets_upstream_of_branch_with_slash(
+    origin_repo: GitRepository, clone_repository: GitRepository
+):
+    branch = "publication/2026-01-01"
+    origin_repo.create_branch(branch)
+    origin_repo.pygit_repo.set_head(f"refs/heads/{branch}")
+
+    clone_repository.clone_from_disk(
+        origin_repo.path,
+        str(origin_repo.path),
+        fetch_remote=False,
+        branches=[branch],
+    )
+
+    assert clone_repository.get_tracking_branch(branch) == f"origin/{branch}"
+
+
 def test_set_upstream(cloned_repository: GitRepository):
     push_new_branch(cloned_repository, "feature")
     assert cloned_repository.get_tracking_branch("feature") is None
