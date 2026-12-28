@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- Read taf 1.0 signed refs in `taf.spec1` ([846])
 - Parse taf 1.0 ref files in `taf.spec1` ([845])
 - Draft of the taf 1.0 specification ([840])
 - The updater refuses repositories that declare a taf spec version ([844])
@@ -73,6 +74,7 @@ and this project adheres to [Semantic Versioning][semver].
 [856]: https://github.com/openlawlibrary/taf/pull/856
 [855]: https://github.com/openlawlibrary/taf/pull/855
 [851]: https://github.com/openlawlibrary/taf/pull/851
+[846]: https://github.com/openlawlibrary/taf/pull/846
 [845]: https://github.com/openlawlibrary/taf/pull/845
 [844]: https://github.com/openlawlibrary/taf/pull/844
 [842]: https://github.com/openlawlibrary/taf/pull/842
