@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- Parse taf 1.0 ref files in `taf.spec1` ([845])
 - Draft of the taf 1.0 specification ([840])
 - The updater refuses repositories that declare a taf spec version ([844])
 - ECDSA, Ed25519 and ML-DSA keys, not only RSA (ML-DSA needs taf 0.43.0 or newer to validate). YubiKeys can hold ECDSA (P-256, P-384) and Ed25519 keys ([839])
@@ -72,6 +73,7 @@ and this project adheres to [Semantic Versioning][semver].
 [856]: https://github.com/openlawlibrary/taf/pull/856
 [855]: https://github.com/openlawlibrary/taf/pull/855
 [851]: https://github.com/openlawlibrary/taf/pull/851
+[845]: https://github.com/openlawlibrary/taf/pull/845
 [844]: https://github.com/openlawlibrary/taf/pull/844
 [842]: https://github.com/openlawlibrary/taf/pull/842
 [840]: https://github.com/openlawlibrary/taf/pull/840
