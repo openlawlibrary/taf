@@ -969,6 +969,14 @@ def pad_file_without_signing(
     auth_repo.commit(f"Pad {file_path} without signing")
 
 
+def break_all_signed_files(auth_repo: AuthenticationRepository):
+    for directory in ("metadata", "targets"):
+        for path in (auth_repo.path / directory).rglob("*"):
+            if path.is_file():
+                path.write_text("not json")
+    auth_repo.commit("Break all signed files")
+
+
 def update_role_metadata_without_signing(
     auth_repo: AuthenticationRepository, pin_manager, role: str
 ):

@@ -78,6 +78,8 @@ class UpdateState:
         last_validated_commit (str): The commit SHA of the last validated commit across the entire set of repositories.
             This is only updated if the update is run without the --exclude-target option, so if the auth repo and all
             target repositories were updated.
+        users_validated_commit (Commitish): The only commit of the user's auth repo to read signed data at before
+            validation. If it is None, nothing can be read until then.
         last_validated_data (Dict[str, Any]): Data set after each partial or successful update. If run with
             --exclude-targets, last validated commit is set for each updated repo.
         temp_target_repositories (Dict[str, "GitRepository"]): Temporary repositories created and cleaned up during
@@ -122,6 +124,7 @@ class UpdateState:
     warnings: Optional[List[Exception]] = field(default=None)
     targets_data: Dict[str, Any] = field(factory=dict)
     last_validated_commit: Optional[Commitish] = field(default=None)
+    users_validated_commit: Optional[Commitish] = field(default=None)
     last_validated_data: Dict[str, Any] = field(factory=dict)
     temp_target_repositories: Dict[str, "GitRepository"] = field(factory=dict)
     users_target_repositories: Dict[str, "GitRepository"] = field(factory=dict)
@@ -599,6 +602,9 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
             self.state.auth_repo_name = self.state.users_auth_repo.name
             if self.state.users_auth_repo.is_git_repository_root:
                 self.state.existing_repo = True
+                self.state.users_validated_commit = (
+                    self.state.users_auth_repo.get_own_last_validated_commit()
+                )
 
     def set_existing_target_repositories(self):
         taf_logger.debug(
@@ -606,12 +612,14 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
         )
         self.state.repos_on_disk = {}
         if self.state.users_auth_repo is not None:
-            if self.state.users_auth_repo.is_git_repository_root:
+            if self.state.users_validated_commit is not None:
                 # load target repositories in order to check if they are clean or synced
                 # after updating the authentication repotiory, we need to load them again
                 # since repositories.json could've changed
+                commits = [self.state.users_validated_commit]
                 repositoriesdb.load_repositories(
                     self.state.users_auth_repo,
+                    commits=commits,
                     library_dir=self.library_dir,
                     only_load_targets=True,
                     exclude_filter=self.exclude_filter,
@@ -619,6 +627,7 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                 )
                 target_repositories = repositoriesdb.get_deduplicated_repositories(
                     self.state.users_auth_repo,
+                    commits=commits,
                     exclude_filter=self.exclude_filter,
                     raise_error_if_no_urls=True,
                 )
@@ -729,7 +738,9 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
 
             branches_per_repos = {}
             for target_name, target_repo in self.state.repos_on_disk.items():
-                target = auth_repo.get_target(target_name)
+                target = auth_repo.get_target(
+                    target_name, self.state.users_validated_commit
+                )
                 if target and "branch" in target:
                     branches_per_repos.setdefault(target_name, []).append(
                         target["branch"]
@@ -780,12 +791,10 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
             )
             self.state.last_validated_data = auth_repo.last_validated_data or {}
 
-            if not self.state.last_validated_data or auth_repo.is_detached_head:
-                return UpdateStatus.SUCCESS
-
-            auth_lvc = self.state.last_validated_data.get(auth_repo.name)
-            if auth_lvc is None or auth_repo.head_commit() != Commitish.from_hash(
-                auth_lvc
+            if (
+                self.state.users_validated_commit is None
+                or auth_repo.is_detached_head
+                or auth_repo.head_commit() != self.state.users_validated_commit
             ):
                 return UpdateStatus.SUCCESS
 
@@ -1457,7 +1466,9 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
 
             if self.exclude_filter:
                 excluded_repo_names = repositoriesdb.get_repository_names_by_expression(
-                    self.state.users_auth_repo, filter_expr=self.exclude_filter
+                    self.state.users_auth_repo,
+                    filter_expr=self.exclude_filter,
+                    commit=self.state.auth_commits_since_last_validated[-1],
                 )
                 if excluded_repo_names:
                     self.excluded_target_names.extend(excluded_repo_names)

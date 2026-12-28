@@ -9,7 +9,9 @@ from taf.tests.test_updater.conftest import (
     add_new_target_repo,
     add_unauthenticated_commit_to_target_repo,
     add_valid_target_commits,
+    break_all_signed_files,
     clone_client_repo,
+    pull_client_auth_repo,
     set_head_commit,
     update_target_repo_without_committing,
 )
@@ -19,6 +21,7 @@ from taf.tests.test_updater.update_utils import (
     load_target_repositories,
     update_and_check_commit_shas,
     update_invalid_repos_and_check_if_repos_exist,
+    verify_partial_auth_update,
     verify_excluded_lvc_entries,
     verify_repos_exist,
 )
@@ -451,3 +454,34 @@ def test_update_after_adding_new_target_repo_present_on_disk(
         client_dir,
         expected_repo_type=expected_repo_type,
     )
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [
+        {
+            "targets_config": [{"name": "target1"}, {"name": "target2"}],
+        },
+    ],
+    indirect=True,
+)
+def test_update_partial_unreadable_auth_commit(origin_auth_repo, client_dir):
+    clone_repositories(
+        origin_auth_repo, client_dir, exclude_filter="'target2' in repo['name']"
+    )
+
+    setup_manager = SetupManager(origin_auth_repo)
+    setup_manager.add_task(add_valid_target_commits)
+    setup_manager.add_task(break_all_signed_files)
+    setup_manager.add_task(pull_client_auth_repo, kwargs={"client_dir": client_dir})
+    setup_manager.execute_tasks()
+
+    update_invalid_repos_and_check_if_repos_exist(
+        OperationType.UPDATE,
+        origin_auth_repo,
+        client_dir,
+        f"failed at revision {origin_auth_repo.head_commit()}",
+        True,
+        commits=[origin_auth_repo.all_commits_on_branch()[-2]],
+    )
+    verify_partial_auth_update(client_dir, origin_auth_repo)

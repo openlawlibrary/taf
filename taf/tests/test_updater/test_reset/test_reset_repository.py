@@ -7,6 +7,7 @@ from taf.tests.test_updater.conftest import (
     add_unauthenticated_commit_to_target_repo,
     add_valid_target_commits,
     add_file_to_repository,
+    break_all_signed_files,
     update_auth_repo_without_committing,
     update_target_repo_without_committing,
     remove_last_validated_commit,
@@ -594,3 +595,90 @@ def test_reset_repo_commit_none_after_partial_target_validation_uses_safe_auth_l
         all_target_repositories,
         target_commits,
     )
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [
+        {
+            "targets_config": [{"name": "target1"}, {"name": "target2"}],
+        },
+    ],
+    indirect=True,
+)
+def test_reset_repo_commit_flag_missing_unreadable_top_commit(
+    origin_auth_repo, client_dir
+):
+    client_auth_repo = prepare_repo_for_reset(origin_auth_repo, client_dir)
+    last_validated_commit = client_auth_repo.head_commit()
+    client_target_repos = load_target_repositories(client_auth_repo, client_dir)
+    target_commits = {
+        name: repo.head_commit() for name, repo in client_target_repos.items()
+    }
+    break_all_signed_files(client_auth_repo)
+
+    result = reset_repository(client_auth_repo, None, False, False)
+    assert_reset_successful(
+        result,
+        client_auth_repo,
+        last_validated_commit,
+        client_target_repos,
+        target_commits,
+    )
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [
+        {
+            "targets_config": [{"name": "target1"}, {"name": "target2"}],
+        },
+    ],
+    indirect=True,
+)
+def test_reset_repo_commit_specified_unreadable_top_commit(
+    origin_auth_repo, client_dir
+):
+    client_auth_repo = prepare_repo_for_reset(origin_auth_repo, client_dir)
+    commit_to_reset_to = client_auth_repo.all_commits_on_branch()[-2]
+    client_target_repos = load_target_repositories(client_auth_repo, client_dir)
+    target_commits = {
+        name: Commitish.from_hash(
+            client_auth_repo.get_target(name, commit_to_reset_to)["commit"]
+        )
+        for name in client_target_repos
+    }
+    break_all_signed_files(client_auth_repo)
+
+    result = reset_repository(client_auth_repo, commit_to_reset_to.hash, False, False)
+    assert_reset_successful(
+        result,
+        client_auth_repo,
+        commit_to_reset_to,
+        client_target_repos,
+        target_commits,
+    )
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [
+        {
+            "targets_config": [{"name": "target1"}, {"name": "target2"}],
+        },
+    ],
+    indirect=True,
+)
+def test_reset_repo_unreadable_commit_not_on_default_branch_expect_fail(
+    origin_auth_repo, client_dir
+):
+    client_auth_repo = prepare_repo_for_reset(origin_auth_repo, client_dir)
+    commit_before_reset = client_auth_repo.head_commit()
+    client_auth_repo.checkout_branch("other", create=True)
+    break_all_signed_files(client_auth_repo)
+    commit_on_other_branch = client_auth_repo.head_commit()
+    client_auth_repo.checkout_branch(client_auth_repo.default_branch)
+
+    with pytest.raises(ResetFailedError, match="not found on branch"):
+        reset_repository(client_auth_repo, commit_on_other_branch, False, False)
+    assert client_auth_repo.head_commit() == commit_before_reset

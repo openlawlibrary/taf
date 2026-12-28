@@ -295,7 +295,9 @@ def _load_repositories(
         only_load_targets = True
 
     skipped_targets = (
-        get_repository_names_by_expression(auth_repo, filter_expr=exclude_filter)
+        get_repository_names_by_expression(
+            auth_repo, filter_expr=exclude_filter, commit=commits[-1]
+        )
         if exclude_filter
         else []
     )
