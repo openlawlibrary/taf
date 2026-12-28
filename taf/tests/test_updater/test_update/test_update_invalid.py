@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from taf.models.types import Commitish
 import pytest
@@ -46,9 +47,13 @@ from taf.tests.test_updater.update_utils import (
     verify_repos_exist,
 )
 from taf.updater.types.update import OperationType
-from taf.updater.updater import UpdateConfig, update_repository
+from taf.updater.updater import (
+    UpdateConfig,
+    update_repository,
+    validate_repository,
+)
 from taf.updater.lifecycle_handlers import Event
-from taf.exceptions import UpdateFailedError
+from taf.exceptions import UpdateFailedError, ValidationFailedError
 
 from taf.git import GitRepository
 from taf.pygit import PyGitRepository
@@ -771,3 +776,27 @@ def test_update_invalid_when_spec_version_declared(origin_auth_repo, client_dir)
     )
     client_auth_repo = AuthenticationRepository(client_dir, origin_auth_repo.name)
     assert client_auth_repo.last_validated_commit == last_legacy_commit.hash
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [{"targets_config": [{"name": "target1"}]}],
+    indirect=True,
+)
+def test_update_and_validate_when_a_step_crashes(origin_auth_repo, client_dir):
+    clone_repositories(origin_auth_repo, client_dir)
+
+    client_auth_repo = AuthenticationRepository(client_dir, origin_auth_repo.name)
+    Path(
+        client_auth_repo.conf_dir, client_auth_repo.LAST_VALIDATED_FILENAME
+    ).write_text("not a commit")
+
+    update_invalid_repos_and_check_if_repos_exist(
+        OperationType.UPDATE,
+        origin_auth_repo,
+        client_dir,
+        "failed due to error: .+",
+        True,
+    )
+    with pytest.raises(ValidationFailedError, match="failed due to error: .+"):
+        validate_repository(client_auth_repo.path, client_dir)
