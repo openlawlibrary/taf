@@ -13,10 +13,12 @@ from taf.tests.test_updater.conftest import (
     SetupManager,
     add_unauthenticated_commits_to_all_target_repos,
     add_valid_target_commits,
+    break_all_signed_files,
     pull_all_target_repos,
     pull_client_auth_repo,
     pull_specific_target_repo,
     remove_commits,
+    remove_last_validated_data,
     update_expiration_dates,
     update_timestamp_metadata_invalid_signature,
 )
@@ -162,6 +164,75 @@ def test_auth_repo_not_in_sync_partial(origin_auth_repo, client_dir):
     )
     verify_partial_auth_update(client_dir, origin_auth_repo)
     verify_client_repos_state(client_dir, origin_auth_repo)
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [
+        {
+            "targets_config": [{"name": "target1"}, {"name": "target2"}],
+        },
+    ],
+    indirect=True,
+)
+def test_auth_repo_not_in_sync_unreadable_commit(origin_auth_repo, client_dir):
+    """
+    The client pulled an invalid auth commit in which no signed file can be read.
+    The update should report that commit and update everything up to the one before it.
+    """
+    clone_repositories(origin_auth_repo, client_dir)
+    client_auth_repo = AuthenticationRepository(client_dir, origin_auth_repo.name)
+
+    setup_manager = SetupManager(origin_auth_repo)
+    setup_manager.add_task(add_valid_target_commits)
+    setup_manager.add_task(break_all_signed_files)
+    setup_manager.add_task(pull_client_auth_repo, kwargs={"client_dir": client_dir})
+    setup_manager.execute_tasks()
+
+    update_invalid_repos_and_check_if_repos_exist(
+        OperationType.UPDATE,
+        origin_auth_repo,
+        client_dir,
+        f"failed at revision {origin_auth_repo.head_commit()}",
+        True,
+        commits=[origin_auth_repo.all_commits_on_branch()[-2]],
+    )
+    verify_partial_auth_update(client_dir, origin_auth_repo)
+    verify_client_repos_state(client_dir, client_auth_repo)
+
+
+@pytest.mark.parametrize(
+    "origin_auth_repo",
+    [
+        {
+            "targets_config": [{"name": "target1"}, {"name": "target2"}],
+        },
+    ],
+    indirect=True,
+)
+def test_auth_repo_not_in_sync_unreadable_commit_no_last_validated_data(
+    origin_auth_repo, client_dir
+):
+    clone_repositories(origin_auth_repo, client_dir)
+    client_auth_repo = AuthenticationRepository(client_dir, origin_auth_repo.name)
+    remove_last_validated_data(client_auth_repo)
+
+    setup_manager = SetupManager(origin_auth_repo)
+    setup_manager.add_task(add_valid_target_commits)
+    setup_manager.add_task(break_all_signed_files)
+    setup_manager.add_task(pull_client_auth_repo, kwargs={"client_dir": client_dir})
+    setup_manager.execute_tasks()
+
+    update_invalid_repos_and_check_if_repos_exist(
+        OperationType.UPDATE,
+        origin_auth_repo,
+        client_dir,
+        f"failed at revision {origin_auth_repo.head_commit()}",
+        True,
+        commits=[origin_auth_repo.all_commits_on_branch()[-2]],
+    )
+    verify_partial_auth_update(client_dir, origin_auth_repo)
+    verify_client_repos_state(client_dir, client_auth_repo)
 
 
 @pytest.mark.parametrize(

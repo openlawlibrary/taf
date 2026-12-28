@@ -275,17 +275,8 @@ def reset_repository(
 
         # Handle auth repo:
         # Check specified commit:
-        last_validated_commit = (
-            Commitish.from_hash(auth_repo.last_validated_data[auth_repo.name])
-            if auth_repo.last_validated_data
-            else None
-        )
         if commit is None:
-            auth_commit = (
-                auth_repo.resolve_commit(last_validated_commit)
-                if last_validated_commit
-                else None
-            )
+            auth_commit = auth_repo.get_own_last_validated_commit()
         else:
             auth_commit = auth_repo.resolve_commit(commit)
 
@@ -295,13 +286,22 @@ def reset_repository(
                 "An error occured during auth repo commit check - make sure you either have a valid last validated commit or specify a commitish via --commit flag."
             )
 
-        last_validated_data = auth_repo.last_validated_data
-        if last_validated_data is not None:
-            exclude_filter = last_validated_data.get("exclude_filter")
+        # Fail early if commit is not on the default branch:
+        default_branch = auth_repo.get_default_branch()
+        if auth_commit not in auth_repo.all_commits_on_branch(default_branch):
+            raise ResetFailedError(
+                f"Auth repo commit {auth_commit.hash} not found on branch ({default_branch})."
+            )
+
+        last_validated_data = auth_repo.last_validated_data or {}
+        exclude_filter = last_validated_data.get("exclude_filter")
         # Load corresponding target repos and their commits
-        repositoriesdb.load_repositories(auth_repo, exclude_filter=exclude_filter)
+        commits = [auth_commit]
+        repositoriesdb.load_repositories(
+            auth_repo, commits=commits, exclude_filter=exclude_filter
+        )
         target_repos = repositoriesdb.get_deduplicated_repositories(
-            auth_repo, exclude_filter=exclude_filter
+            auth_repo, commits=commits, exclude_filter=exclude_filter
         )
 
         _perform_checks(auth_repo, auth_commit, bare, force, target_repos)
@@ -320,7 +320,7 @@ def reset_repository(
             override_lvc,
             auth_repo,
             auth_commit,
-            last_validated_commit.hash if last_validated_commit else None,
+            last_validated_data.get(auth_repo.name),
         )
 
         # Override LVC:
@@ -429,12 +429,6 @@ def _perform_checks(
     # target repo changes that would lead to early failure and therefore exit before these changes
     if auth_repo.is_detached_head:
         auth_repo.reset_to_commit(auth_commit, hard=True)
-    # Fail early if commit is not on the default branch:
-    default_branch = auth_repo.get_default_branch()
-    if auth_commit not in auth_repo.all_commits_on_branch(default_branch):
-        raise ResetFailedError(
-            f"Auth repo commit {auth_commit.hash} not found on branch ({default_branch})."
-        )
 
 
 def _should_override_lvc(

@@ -193,6 +193,20 @@ class AuthenticationRepository(GitRepository):
 
         return last_validated_data
 
+    def get_own_last_validated_commit(self) -> Optional[Commitish]:
+        """
+        This repository's own last validated commit, or None if there is none or it isn't on
+        the default branch. Newer commits may have been pulled by hand and not be valid.
+        """
+        commit = Commitish.from_hash((self.last_validated_data or {}).get(self.name))
+        if (
+            commit is None
+            or not self.commit_exists(commit)
+            or self.default_branch not in self.branches_containing_commit(commit)
+        ):
+            return None
+        return commit
+
     @property
     def log_prefix(self) -> str:
         if self.alias:

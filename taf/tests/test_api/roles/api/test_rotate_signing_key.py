@@ -216,6 +216,47 @@ def test_rotate_signing_key_when_old_key_is_lost(
     validate_repository(repo_path)
 
 
+def test_rotate_lost_key_of_targets_and_its_delegated_role(
+    auth_repo_with_delegations: AuthenticationRepository,
+    keystore_delegations_copy: Path,
+    pin_manager: PinManager,
+    real_public_key,
+):
+    repo_path = str(auth_repo_with_delegations.path)
+    old_keyid = real_public_key("targets1").keyid
+    new_keyid = real_public_key("innermost_role").keyid
+    add_signing_key(
+        path=repo_path,
+        pin_manager=pin_manager,
+        roles=["delegated_role"],
+        pub_key_path=str(keystore_delegations_copy / "targets1.pub"),
+        keystore=str(keystore_delegations_copy),
+        push=False,
+        commit_msg="Add targets1 key to delegated_role",
+        scheme=DEFAULT_RSA_SIGNATURE_SCHEME,
+    )
+    # targets can then only be signed by the new key
+    (keystore_delegations_copy / "targets1").unlink()
+    (keystore_delegations_copy / "targets2").unlink()
+
+    with mock.patch("click.confirm", return_value=True), mock.patch(
+        "taf.signers.loaders.secret_yes_no_prompt", return_value=False
+    ):
+        _rotate_rsa_key_without_push(
+            repo_path,
+            pin_manager,
+            old_keyid,
+            keystore_delegations_copy / "innermost_role",
+            keystore_delegations_copy,
+        )
+
+    auth_repo = AuthenticationRepository(path=repo_path)
+    for role in ["targets", "delegated_role"]:
+        assert old_keyid not in auth_repo.get_keyids_of_role(role)
+        assert new_keyid in auth_repo.get_keyids_of_role(role)
+    validate_repository(repo_path)
+
+
 @pytest.mark.parametrize("role", ["snapshot", "timestamp", "inner_role"])
 def test_rotate_only_key_of_role_when_it_is_lost(
     role: str,

@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning][semver].
 ### Fixed
 
 - Set the upstream of branches with a slash in their name after a clone ([865])
+- Before validation, read the user's auth repo only at its last validated commit ([864])
 - List unauthenticated target commits as commit strings in the update output, so lifecycle scripts can run again ([860])
 - `taf roles rotate-key` adds the new key and signs with it before revoking the old key, rotates the key in every role it signs, and works with `--no-commit` and with a remote ([858])
 - Keep a rotated key's position, so that keys without a name keep their names ([858])
@@ -61,6 +62,7 @@ and this project adheres to [Semantic Versioning][semver].
 - Fix `taf metadata add-key-names` and `taf roles add-multiple` with YubiKeys not in metadata yet ([839])
 
 [865]: https://github.com/openlawlibrary/taf/pull/865
+[864]: https://github.com/openlawlibrary/taf/pull/864
 [863]: https://github.com/openlawlibrary/taf/pull/863
 [862]: https://github.com/openlawlibrary/taf/pull/862
 [860]: https://github.com/openlawlibrary/taf/pull/860
