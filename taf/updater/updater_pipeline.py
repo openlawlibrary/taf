@@ -394,11 +394,6 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                     self.should_run_step_default,
                 ),
                 (
-                    self.set_auth_commit_for_target_repos,
-                    RunMode.ALL,
-                    self.should_validate_target_repos,
-                ),
-                (
                     self.check_if_repositories_on_disk,
                     RunMode.LOCAL_VALIDATION,
                     self.should_validate_target_repos,
@@ -406,6 +401,11 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                 (
                     self.clone_target_repositories_to_temp,
                     RunMode.UPDATE,
+                    self.should_validate_target_repos,
+                ),
+                (
+                    self.set_auth_commit_for_target_repos,
+                    RunMode.ALL,
                     self.should_validate_target_repos,
                 ),
                 (
@@ -449,16 +449,6 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                     self.should_validate_target_repos,
                 ),  # merge fetched commits
                 (
-                    self.merge_auth_commits,
-                    RunMode.UPDATE,
-                    self.should_run_if_not_synced,
-                ),  # merge fetched commits
-                (
-                    self.remove_temp_repositories,
-                    RunMode.UPDATE,
-                    self.should_run_if_not_synced,
-                ),  # only removes auth repo with --no-targets
-                (
                     self.set_target_repositories_data,
                     RunMode.UPDATE,
                     self.should_validate_target_repos,
@@ -468,6 +458,16 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                     RunMode.ALL,
                     self.should_validate_target_repos,
                 ),  # skipped with no-targets; prints all other commits that exist but are not merged
+                (
+                    self.merge_auth_commits,
+                    RunMode.UPDATE,
+                    self.should_run_if_not_synced,
+                ),  # merge fetched commits
+                (
+                    self.remove_temp_repositories,
+                    RunMode.UPDATE,
+                    self.should_run_if_not_synced,
+                ),  # only removes auth repo with --no-targets
                 (self.check_pre_push_hook, RunMode.ALL, self.should_update_auth_repos),
                 (self.finish_update, RunMode.ALL, self.should_run_step_default),
             ],

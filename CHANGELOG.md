@@ -11,9 +11,13 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Changed
 
+- Group the updater steps that validate and merge target repos ([873])
+
 ### Removed
 
 ### Fixed
+
+[873]: https://github.com/openlawlibrary/taf/pull/873
 
 
 ## [0.43.0]
