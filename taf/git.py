@@ -1234,15 +1234,15 @@ class GitRepository:
         return None
 
     def create_local_branch_from_remote_tracking(self, branch, remote="origin"):
+        """Create a local branch from <remote>/<branch>, if it does not exist yet.
+        A branch that exists only locally does not need to be on the remote"""
         repo = self.pygit_repo
-        remote_branch_name = f"refs/remotes/{remote}/{branch}"
-        remote_branch = repo.lookup_reference(remote_branch_name)
-        if remote_branch is not None:
-            local_branch = repo.lookup_branch(branch, pygit2.GIT_BRANCH_LOCAL)
-            if local_branch is None:
-                # Create a new local branch from the remote branch
-                target_commit = repo[remote_branch.target]
-                repo.create_branch(branch, target_commit)
+        local_branch = repo.lookup_branch(branch, pygit2.GIT_BRANCH_LOCAL)
+        if local_branch is None:
+            remote_branch = repo.lookup_reference(f"refs/remotes/{remote}/{branch}")
+            # Create a new local branch from the remote branch
+            target_commit = repo[remote_branch.target]
+            repo.create_branch(branch, target_commit)
 
     def delete_local_branch(self, branch_name: str) -> None:
         """Deletes local branch."""

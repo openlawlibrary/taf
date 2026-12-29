@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- `create_local_branch_from_remote_tracking` no longer fails when the branch exists only locally
 - Set the upstream of branches with a slash in their name after a clone ([865])
 - Before validation, read the user's auth repo only at its last validated commit ([864])
 - List unauthenticated target commits as commit strings in the update output, so lifecycle scripts can run again ([860])
