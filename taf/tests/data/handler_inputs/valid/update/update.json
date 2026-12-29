@@ -95,10 +95,10 @@
                                 },
                                 "new": [],
                                 "unauthenticated": [
-                                    "a5978b4b3bada811c9bf1fd5214b6c45e3f468b4",
-                                    "f496b5d247eba85a7028e5774cea65f16e786491",
-                                    "1e1ca36f3a58f8d01d4d63cb4b4884fa5e123cac",
-                                    "2a5e2fb3dceaa4c68de4edbdcbc12a98fa74c093"
+                                    {"hash": "a5978b4b3bada811c9bf1fd5214b6c45e3f468b4", "tag": null},
+                                    {"hash": "f496b5d247eba85a7028e5774cea65f16e786491", "tag": null},
+                                    {"hash": "1e1ca36f3a58f8d01d4d63cb4b4884fa5e123cac", "tag": null},
+                                    {"hash": "2a5e2fb3dceaa4c68de4edbdcbc12a98fa74c093", "tag": null}
                                 ]
                             }
                         }
@@ -137,8 +137,8 @@
                                 },
                                 "new": [],
                                 "unauthenticated": [
-                                    "bc0a3af504eebee927b3cc09f95adc09e8c14fbd",
-                                    "9d8c4dc73fd6fec74d187d0c97a672f23a3d070e"
+                                    {"hash": "bc0a3af504eebee927b3cc09f95adc09e8c14fbd", "tag": null},
+                                    {"hash": "9d8c4dc73fd6fec74d187d0c97a672f23a3d070e", "tag": null}
                                 ]
                             }
                         }
@@ -177,8 +177,8 @@
                                 },
                                 "new": [],
                                 "unauthenticated": [
-                                    "8a5458a257135ec60548f61ae8b5e4f0b2eae247",
-                                    "a167f700a0a49e56a5d4787b05f1359d5a9c6905"
+                                    {"hash": "8a5458a257135ec60548f61ae8b5e4f0b2eae247", "tag": null},
+                                    {"hash": "a167f700a0a49e56a5d4787b05f1359d5a9c6905", "tag": null}
                                 ]
                             }
                         }
@@ -215,12 +215,12 @@
                                 },
                                 "new": [],
                                 "unauthenticated": [
-                                    "f68ba640be1c497d96e06c7dff031e7bcef8519d",
-                                    "a0f4d05e622ff7a3213629359797b4d54eb17082",
-                                    "1876150153e955a0eff89de507d4bd80e26d77e3",
-                                    "ed8d64c7cc9798e49a69e0223848944a7b0d3b2a",
-                                    "d4c47f1e90b0037b9432d0af9c9c641492c9c56f",
-                                    "40244afdbf3509c39e1d3af91578cb29aac35986"
+                                    {"hash": "f68ba640be1c497d96e06c7dff031e7bcef8519d", "tag": null},
+                                    {"hash": "a0f4d05e622ff7a3213629359797b4d54eb17082", "tag": null},
+                                    {"hash": "1876150153e955a0eff89de507d4bd80e26d77e3", "tag": null},
+                                    {"hash": "ed8d64c7cc9798e49a69e0223848944a7b0d3b2a", "tag": null},
+                                    {"hash": "d4c47f1e90b0037b9432d0af9c9c641492c9c56f", "tag": null},
+                                    {"hash": "40244afdbf3509c39e1d3af91578cb29aac35986", "tag": null}
                                 ]
                             }
                         }

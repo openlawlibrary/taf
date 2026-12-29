@@ -77,6 +77,21 @@ and this project adheres to [Semantic Versioning][semver].
 [838]: https://github.com/openlawlibrary/taf/pull/838
 
 
+## [0.42.6]
+
+### Added
+
+### Changed
+
+- List unauthenticated target commits in the update output as objects with `hash` and `tag`, not as strings ([871])
+
+### Removed
+
+### Fixed
+
+[871]: https://github.com/openlawlibrary/taf/pull/871
+
+
 ## [0.42.5]
 
 ### Added
@@ -2195,7 +2210,8 @@ and this project adheres to [Semantic Versioning][semver].
 
 [keepachangelog]: https://keepachangelog.com/en/1.0.0/
 [semver]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.5...HEAD
+[unreleased]: https://github.com/openlawlibrary/taf/compare/v0.42.6...HEAD
+[0.42.6]: https://github.com/openlawlibrary/taf/compare/v0.42.5...v0.42.6
 [0.42.5]: https://github.com/openlawlibrary/taf/compare/v0.42.4...v0.42.5
 [0.42.4]: https://github.com/openlawlibrary/taf/compare/v0.42.3...v0.42.4
 [0.42.3]: https://github.com/openlawlibrary/taf/compare/v0.42.2...v0.42.3

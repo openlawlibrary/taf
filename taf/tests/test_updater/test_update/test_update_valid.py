@@ -205,7 +205,7 @@ def test_update_valid_when_unauthenticated_commits(origin_auth_repo, client_dir)
     ],
     indirect=True,
 )
-def test_update_output_lists_unauthenticated_commits_as_strings(
+def test_update_output_lists_unauthenticated_commits_with_hash_and_tag(
     origin_auth_repo, client_dir
 ):
     # lifecycle scripts get the update output as json, which cannot hold Commitish
@@ -234,7 +234,9 @@ def test_update_output_lists_unauthenticated_commits_as_strings(
     for repo_name, origin_repo in load_target_repositories(origin_auth_repo).items():
         branch = origin_repo.default_branch
         unauthenticated = targets_data[repo_name]["commits"][branch]["unauthenticated"]
-        assert unauthenticated == [origin_repo.top_commit_of_branch(branch).value]
+        assert unauthenticated == [
+            {"hash": origin_repo.top_commit_of_branch(branch).hash, "tag": None}
+        ]
 
 
 @pytest.mark.parametrize(
