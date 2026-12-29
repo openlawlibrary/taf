@@ -1298,6 +1298,18 @@ def test_create_local_branch_from_remote_tracking(
     assert branch_name in local_branches
 
 
+def test_create_local_branch_from_remote_tracking_when_branch_is_only_local(
+    cloned_repository: GitRepository,
+):
+    branch_name = "only_local"
+    cloned_repository.create_branch(branch_name)
+    commit = cloned_repository.top_commit_of_branch(branch_name)
+
+    cloned_repository.create_local_branch_from_remote_tracking(branch_name)
+
+    assert cloned_repository.top_commit_of_branch(branch_name) == commit
+
+
 def test_delete_local_branch(repository: GitRepository):
     branch_name = "new_branch"
     repository.create_branch(branch_name)
