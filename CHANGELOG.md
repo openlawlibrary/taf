@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- Update and validation fail when an updater step crashes ([872])
+
+[872]: https://github.com/openlawlibrary/taf/pull/872
+
 
 ## [0.43.0]
 

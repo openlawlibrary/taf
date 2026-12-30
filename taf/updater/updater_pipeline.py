@@ -269,6 +269,10 @@ class Pipeline:
 
     def handle_error(self, e):
         self.state.event = Event.FAILED
+        if self.state.update_status != UpdateStatus.FAILED:
+            # the step crashed instead of recording the error and returning FAILED
+            self.state.errors.append(e)
+            self.state.update_status = UpdateStatus.FAILED
         if self.state.auth_repo_name is not None:
             taf_logger.error(
                 "An error occurred while updating repository {} while running step {}: {}",
