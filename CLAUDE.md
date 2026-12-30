@@ -52,11 +52,26 @@
 
 - Before adding code to a module, check the existing patterns in the related
   code and follow them: what the module is responsible for, and how similar
-  things are added there (for example, a new updater check is its own pipeline
-  step with its own condition).
+  things are added there.
 - Where taf has to behave like python-tuf, compare the whole procedure with
   python-tuf's source (traversal order, nested delegations, path separators,
   what happens to the value afterwards), not only the function being replaced.
+
+## Updater
+
+- Pipeline steps don't run in isolation. Later steps use the state earlier
+  steps set, such as `repos_on_disk`, and an error in one step can come from
+  another step or from a gap in the pipeline itself. Find the cause and fix
+  that, not the symptom.
+- Follow the pipeline's existing infrastructure. Decide carefully whether
+  something is a new step, with its own run condition, or belongs in an
+  existing one.
+- Before validation, read signed data (metadata, `repositories.json`, target
+  files) of the user's repositories only at the auth repo's last validated
+  commit, if it's on the default branch. Otherwise wait for validation. That
+  commit is the auth repo's own entry in `last_validated_data`.
+- A step catches its errors, adds them to `state.errors` and returns
+  `UpdateStatus.FAILED`.
 
 ## Comments, docstrings and docs
 
