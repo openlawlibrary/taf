@@ -738,13 +738,12 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
 
             branches_per_repos = {}
             for target_name, target_repo in self.state.repos_on_disk.items():
-                target = auth_repo.get_target(
-                    target_name, self.state.users_validated_commit
+                signed_refs = auth_repo.get_signed_refs(
+                    target_name,
+                    self.state.users_validated_commit,
+                    target_repo.default_branch,
                 )
-                if target and "branch" in target:
-                    branches_per_repos.setdefault(target_name, []).append(
-                        target["branch"]
-                    )
+                branches_per_repos[target_name] = [r.ref for r in signed_refs]
             target_dirty, target_unpushed = self._check_if_target_repos_clean(
                 self.state.repos_on_disk.values(), branches_per_repos
             )
@@ -807,7 +806,7 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                 ):
                     continue
 
-                if auth_repo.get_target(repo_name, Commitish.from_hash(lvc_entry)):
+                if auth_repo.get_signed_refs(repo_name, Commitish.from_hash(lvc_entry)):
                     return UpdateStatus.SUCCESS
 
             for repo_name, repo in self.state.repos_on_disk.items():
@@ -819,17 +818,11 @@ class AuthenticationRepositoryUpdatePipeline(Pipeline):
                 if repo.is_detached_head:
                     return UpdateStatus.SUCCESS
 
-                target_data = auth_repo.get_target(
-                    repo_name, Commitish.from_hash(lvc_entry)
+                signed_refs = auth_repo.get_signed_refs(
+                    repo_name, Commitish.from_hash(lvc_entry), repo.default_branch
                 )
-                if not target_data:
-                    return UpdateStatus.SUCCESS
-
-                branch = target_data.get("branch", repo.default_branch)
-                branch_commit = repo.top_commit_of_branch(branch)
-                if (
-                    branch_commit is None
-                    or branch_commit.value != target_data["commit"]
+                if not signed_refs or any(
+                    repo.top_commit_of_branch(r.ref) != r.commit for r in signed_refs
                 ):
                     return UpdateStatus.SUCCESS
 

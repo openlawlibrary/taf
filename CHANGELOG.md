@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- Update and reset use the target repo's default branch when a target file has no branch ([868])
+
+[868]: https://github.com/openlawlibrary/taf/pull/868
+
 
 ## [0.43.0]
 

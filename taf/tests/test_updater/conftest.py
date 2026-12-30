@@ -977,6 +977,17 @@ def break_all_signed_files(auth_repo: AuthenticationRepository):
     auth_repo.commit("Break all signed files")
 
 
+def remove_branch_from_target_files(
+    auth_repo: AuthenticationRepository, pin_manager: PinManager, target_repos: list
+):
+    for target_repo in target_repos:
+        path = auth_repo.path / "targets" / target_repo.name
+        target = json.loads(path.read_text())
+        del target["branch"]
+        path.write_text(json.dumps(target))
+    sign_target_files(TEST_DATA_ORIGIN_PATH, auth_repo.name, KEYSTORE_PATH, pin_manager)
+
+
 def update_role_metadata_without_signing(
     auth_repo: AuthenticationRepository, pin_manager, role: str
 ):
