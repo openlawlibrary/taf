@@ -626,19 +626,16 @@ class AuthenticationRepository(GitRepository):
                         # if specific target repositories are specified, skip all other
                         # repositories
                         continue
-                    target_content = self.safely_get_json(
-                        commit, get_target_path(target_name)
-                    )
                     default_branch = None
                     if target_repos is not None:
                         default_branch = target_repos[target_name].default_branch
-                    if target_content is not None:
-                        target_commit = target_content.pop("commit")
-                        target_branch = target_content.pop("branch", default_branch)
+                    for signed_ref in self.get_signed_refs(
+                        target_name, commit, default_branch
+                    ):
                         targets[commit][target_name] = {
-                            "branch": target_branch,
-                            "commit": target_commit,
-                            "custom": target_content,
+                            "branch": signed_ref.ref,
+                            "commit": signed_ref.commit.hash,
+                            "custom": signed_ref.custom,
                         }
         return targets
 

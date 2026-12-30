@@ -2,7 +2,7 @@
 Read which data repo commits an auth commit signs, from its target files.
 """
 
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import attrs
 
@@ -15,10 +15,14 @@ if TYPE_CHECKING:
 
 @attrs.define(frozen=True)
 class SignedRef:
-    """A ref of a data repo, named by its branch, and the commit signed for it."""
+    """
+    A ref of a data repo, named by its branch, the commit signed for it, and the other data
+    signed with it.
+    """
 
     ref: Optional[str]
     commit: Commitish
+    custom: Dict[str, Any]
 
 
 class PreV1TargetsReader:
@@ -40,5 +44,6 @@ class PreV1TargetsReader:
         target = self._auth_repo.get_target(repo_name, auth_commit)
         if target is None:
             return []
-        branch = target.get("branch") or default_branch
-        return [SignedRef(branch, Commitish.from_hash(target["commit"]))]
+        commit = Commitish.from_hash(target.pop("commit"))
+        branch = target.pop("branch", None) or default_branch
+        return [SignedRef(branch, commit, custom=target)]
